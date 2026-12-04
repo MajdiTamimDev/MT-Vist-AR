@@ -791,9 +791,9 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val pv = previewView
-        val showCamera = (_viewMode.value == ViewMode.AR || _viewMode.value == ViewMode.MODE_4D) && pv != null
-        val camBmp = if (showCamera) {
-            withContext(Dispatchers.Main) { pv?.bitmap }
+        val showCamera = _viewMode.value == ViewMode.AR || _viewMode.value == ViewMode.MODE_4D
+        val camBmp = if (showCamera && pv != null) {
+            withContext(Dispatchers.Main) { pv.bitmap }
         } else null
 
         val composite = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

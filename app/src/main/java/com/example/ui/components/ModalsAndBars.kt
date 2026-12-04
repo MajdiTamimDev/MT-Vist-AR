@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -175,7 +175,7 @@ fun MtBottomDock(
         DockItem(MainTab.VIEW_4D, strings.mode4d, Icons.Default.ViewInAr, GoldAccent),
         DockItem(MainTab.GAMES, strings.games, Icons.Default.SportsEsports, EmeraldNeon),
         DockItem(MainTab.FAVORITES, strings.favorites, Icons.Default.Favorite, CoralDanger),
-        DockItem(MainTab.HELP, strings.help, Icons.Default.HelpOutline, CyanNeon),
+        DockItem(MainTab.HELP, strings.help, Icons.AutoMirrored.Filled.HelpOutline, CyanNeon),
         DockItem(MainTab.SETTINGS, strings.settings, Icons.Default.Settings, GoldAccent)
     )
 
