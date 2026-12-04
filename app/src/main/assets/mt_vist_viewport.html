@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MT-Vist AR Viewport</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      background: transparent;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+    }
+  </style>
+  <script src="three/three.min.js"></script>
+  <script src="three/OrbitControls.js"></script>
+  <script src="three/GLTFLoader.js"></script>
+  <script src="three/OBJLoader.js"></script>
+  <script src="three/fflate.min.js"></script>
+  <script src="three/FBXLoader.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+(function () {
+  const stage = document.getElementById('stage');
+  const EMOJI_FONTS = '"Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+
+  // Core Three.js state
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.1, 120);
+  camera.position.set(0, 1.45, 4.3);
+
+  const stereoCamera = new THREE.StereoCamera();
+  stereoCamera.eyeSep = 0.064;
+  stereoCamera.aspect = 0.5;
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.minDistance = 1.8;
+  controls.maxDistance = 10.5;
+  controls.target.set(0, 0.72, 0);
+
+  // Lighting
+  const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 1.15);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+  keyLight.position.set(3.5, 6.0, 4.5);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.PointLight(0x38bdf8, 1.8, 14);
+  rimLight.position.set(-3.0, 2.5, -2.5);
+  scene.add(rimLight);
+
+  const warmRim = new THREE.PointLight(0xfbbf24, 1.1, 12);
+  warmRim.position.set(3.0, 1.8, -2.2);
+  scene.add(warmRim);
+
+  // Backdrop Space Starfield (never random floating foreground spheres)
+  const starGroup = new THREE.Group();
+  (function buildStarfield() {
+    const count = 260;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = 22 + Math.random() * 24;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi);
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.14, transparent: true, opacity: 0.55 });
+    starGroup.add(new THREE.Points(geo, mat));
+  })();
+  scene.add(starGroup);
+
+  // Neon Grid
+  const neonGrid = new THREE.GridHelper(10, 16, 0x38bdf8, 0x1d4ed8);
+  neonGrid.material.transparent = true;
+  neonGrid.material.opacity = 0.25;
+  neonGrid.position.y = -0.02;
+  scene.add(neonGrid);
+
+  // Holographic Ring Platform for AR & 4D
+  const holoRingGroup = new THREE.Group();
+  const holoOuterMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+  const holoInnerMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+  const holoGoldMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.24, 64), holoOuterMat);
+  outerRing.rotation.x = -Math.PI / 2;
+  holoRingGroup.add(outerRing);
+
+  const midRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 0.90, 64), holoInnerMat);
+  midRing.rotation.x = -Math.PI / 2;
+  midRing.position.y = 0.01;
+  holoRingGroup.add(midRing);
+
+  const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.52, 48), holoGoldMat);
+  innerRing.rotation.x = -Math.PI / 2;
+  innerRing.position.y = 0.015;
+  holoRingGroup.add(innerRing);
+
+  // Reticle ticks around ring
+  const tickGroup = new THREE.Group();
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.015, 0.14), holoOuterMat);
+    tick.position.set(Math.cos(angle) * 1.30, 0.01, Math.sin(angle) * 1.30);
+    tick.rotation.y = -angle + Math.PI / 2;
+    tickGroup.add(tick);
+  }
+  holoRingGroup.add(tickGroup);
+
+  const glowDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.15, 48),
+    new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+  );
+  glowDisc.rotation.x = -Math.PI / 2;
+  glowDisc.position.y = -0.005;
+  holoRingGroup.add(glowDisc);
+  scene.add(holoRingGroup);
+
+  // Floor shadow receiver
+  const shadowFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(1.6, 40),
+    new THREE.ShadowMaterial({ opacity: 0.35 })
+  );
+  shadowFloor.rotation.x = -Math.PI / 2;
+  shadowFloor.receiveShadow = true;
+  scene.add(shadowFloor);
+
+  // Root container for Newton physics + loaded entity
+  const physicsAnchor = new THREE.Group();
+  scene.add(physicsAnchor);
+
+  let _entity = {
+    id: 'panda',
+    modelType: 'panda',
+    source: 'procedural',
+    mass: 1.15,
+    primaryColor: '#F8FAFC',
+    accentColor: '#1E293B',
+    remoteUrl: null,
+    localDataUri: null,
+    fileExt: null
+  };
+  let _entityMass = 1.15;
+  let _viewMode = '3d'; // '3d', 'vr', '4d', 'ar', '3d_plus'
+  let _qualityPixelRatio = 2.0;
+  let _overlayCfg = {
+    holographicRing: true,
+    neonGrid: true,
+    starfield: true,
+    floorShadow: true,
+    rimGlow: true,
+    strongCutout: false
+  };
+
+  let entityRoot = null;
+  let headNode = null;
+  let jawNode = null;
+  let wingOrLimbNodes = [];
+  let spinNodes = [];
+  let animationMixer = null;
+
+  // Newton physics state
+  const phys = {
+    pos: new THREE.Vector3(),
+    vel: new THREE.Vector3(),
+    ang: new THREE.Vector3(),
+    angVel: new THREE.Vector3(),
+    headTiltAdd: 0,
+    headTiltVel: 0,
+    tickleTimer: 0,
+    shakeTimer: 0
+  };
+
+  // Active feeding/drinking projectile state
+  let activeItemMesh = null;
+  let itemAnim = null;
+
+  function makeEmojiSprite(emoji, colorHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+
+    // Subtle neon halo badge behind emoji
+    const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 118);
+    grad.addColorStop(0, (colorHex || '#38BDF8') + '66');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(128, 128, 118, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '136px ' + EMOJI_FONTS;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 128, 134);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.56, 0.56, 0.56);
+    return sprite;
+  }
+
+  function buildInteractive3DProp(itemId, emoji, colorHex) {
+    const group = new THREE.Group();
+    const col = new THREE.Color(colorHex || '#38BDF8');
+    let geomMesh;
+    if (itemId === 'water' || itemId === 'juice') {
+      const cupMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55, roughness: 0.15 });
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.30, 20), cupMat);
+      const liquidMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.2 });
+      const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.21, 18), liquidMat);
+      liquid.position.y = -0.03;
+      group.add(cup, liquid);
+    } else if (itemId === 'carrot') {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.11, 0.36, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+      );
+      cone.rotation.z = Math.PI * 0.75;
+      group.add(cone);
+    } else if (itemId === 'lantern') {
+      const lantern = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.18, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.65 })
+      );
+      group.add(lantern);
+    } else {
+      geomMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 20, 16),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.35 })
+      );
+      group.add(geomMesh);
+    }
+
+    const sprite = makeEmojiSprite(emoji, colorHex);
+    sprite.position.set(0, 0.30, 0);
+    group.add(sprite);
+    return group;
+  }
+
+  function resolveMouthAnchor() {
+    if (!entityRoot) return new THREE.Vector3(0, 1.05, 0.45);
+    let bestObj = null;
+    const preferredRegex = /mouth|jaw|beak|snout|muzzle/i;
+    const secondaryRegex = /head/i;
+    entityRoot.traverse((obj) => {
+      if (!bestObj && obj.name && preferredRegex.test(obj.name)) {
+        bestObj = obj;
+      }
+    });
+    if (!bestObj) {
+      entityRoot.traverse((obj) => {
+        if (!bestObj && obj.name && secondaryRegex.test(obj.name)) {
+          bestObj = obj;
+        }
+      });
+    }
+    if (bestObj) {
+      const worldPos = new THREE.Vector3();
+      bestObj.getWorldPosition(worldPos);
+      // Offset slightly forward along +Z in entity space for mouth entrance
+      if (!preferredRegex.test(bestObj.name)) {
+        worldPos.z += 0.28;
+        worldPos.y -= 0.04;
+      }
+      return worldPos;
+    }
+    const box = new THREE.Box3().setFromObject(entityRoot);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    return new THREE.Vector3(center.x, box.min.y + (box.max.y - box.min.y) * 0.72, center.z + 0.35);
+  }
+
+  function applyNewtonImpulse(fx, fy, fz, torqueX, torqueZ) {
+    const mass = Math.max(0.45, _entityMass || 1.0);
+    const modeMultiplier = _viewMode === '4d' ? 1.75 : (_viewMode === 'ar' ? 1.45 : (_viewMode === '3d_plus' ? 1.25 : 1.0));
+    const scale = modeMultiplier / mass;
+
+    phys.vel.x = THREE.MathUtils.clamp(phys.vel.x + fx * scale, -3.5, 3.5);
+    phys.vel.y = THREE.MathUtils.clamp(phys.vel.y + fy * scale, -2.5, 4.2);
+    phys.vel.z = THREE.MathUtils.clamp(phys.vel.z + fz * scale, -3.5, 3.5);
+    phys.angVel.x = THREE.MathUtils.clamp(phys.angVel.x + torqueX * scale, -7.0, 7.0);
+    phys.angVel.z = THREE.MathUtils.clamp(phys.angVel.z + torqueZ * scale, -7.0, 7.0);
+  }
+
+  function clearCurrentEntity() {
+    if (animationMixer) {
+      animationMixer.stopAllAction();
+      animationMixer = null;
+    }
+    if (entityRoot) {
+      physicsAnchor.remove(entityRoot);
+      entityRoot.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        }
+      });
+      entityRoot = null;
+    }
+    headNode = null;
+    jawNode = null;
+    wingOrLimbNodes = [];
+    spinNodes = [];
+    phys.pos.set(0, 0, 0);
+    phys.vel.set(0, 0, 0);
+    phys.ang.set(0, 0, 0);
+    phys.angVel.set(0, 0, 0);
+    phys.headTiltAdd = 0;
+  }
+
+  function normalizeAndCenterModel(root, targetHeight) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const scale = targetHeight / maxDim;
+    root.scale.multiplyScalar(scale);
+    root.updateMatrixWorld(true);
+    const scaledBox = new THREE.Box3().setFromObject(root);
+    const center = new THREE.Vector3();
+    scaledBox.getCenter(center);
+    root.position.x -= center.x;
+    root.position.z -= center.z;
+    root.position.y -= scaledBox.min.y;
+    root.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+  }
+
+  // Build sculpted 2D->3D front/back extruded relief geometry from cutout PNG data URI
+  function buildSculptedReliefGeometry(dataUri, onReady, onErr) {
+    const img = new Image();
+    img.onload = function () {
+      try {
+        const aspect = img.width / Math.max(1, img.height);
+        const gridW = 56;
+        const gridH = Math.max(24, Math.round(gridW / aspect));
+        const off = document.createElement('canvas');
+        off.width = gridW;
+        off.height = gridH;
+        const ctx = off.getContext('2d');
+        ctx.drawImage(img, 0, 0, gridW, gridH);
+        const imgData = ctx.getImageData(0, 0, gridW, gridH).data;
+
+        const tex = new THREE.Texture(img);
+        tex.needsUpdate = true;
+        tex.encoding = THREE.sRGBEncoding;
+
+        const group = new THREE.Group();
+        group.name = 'PhotoReliefRoot';
+
+        const widthWorld = aspect >= 1 ? 1.55 : 1.55 * aspect;
+        const heightWorld = widthWorld / aspect;
+
+        // Build sculpted multi-layer depth planes + central thickness relief
+        const layers = 6;
+        for (let l = 0; l < layers; l++) {
+          const z = (l / (layers - 1) - 0.5) * 0.14;
+          const planeGeo = new THREE.PlaneGeometry(widthWorld, heightWorld, 24, 24);
+          const posAttr = planeGeo.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            const u = (posAttr.getX(i) / widthWorld + 0.5);
+            const v = 1.0 - (posAttr.getY(i) / heightWorld + 0.5);
+            const px = Math.min(gridW - 1, Math.max(0, Math.floor(u * gridW)));
+            const py = Math.min(gridH - 1, Math.max(0, Math.floor(v * gridH)));
+            const idx = (py * gridW + px) * 4;
+            const alpha = imgData[idx + 3] / 255.0;
+            const luma = (imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114) / 255.0;
+            const dome = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.16;
+            const relief = alpha > 0.15 ? (dome + luma * 0.08) * (l >= layers / 2 ? 1 : -1) : 0;
+            posAttr.setZ(i, posAttr.getZ(i) + relief);
+          }
+          planeGeo.computeVertexNormals();
+          const mat = new THREE.MeshStandardMaterial({
+            map: tex,
+            transparent: true,
+            alphaTest: 0.18,
+            side: THREE.DoubleSide,
+            roughness: 0.42,
+            metalness: 0.08
+          });
+          const layerMesh = new THREE.Mesh(planeGeo, mat);
+          layerMesh.position.z = z;
+          if (l === Math.floor(layers / 2)) {
+            layerMesh.name = 'head';
+          }
+          group.add(layerMesh);
+        }
+
+        // Edge silhouette rim glow ring behind relief
+        const frameRing = new THREE.Mesh(
+          new THREE.TorusGeometry(Math.max(widthWorld, heightWorld) * 0.56, 0.02, 12, 48),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
+        );
+        frameRing.position.z = -0.10;
+        group.add(frameRing);
+
+        normalizeAndCenterModel(group, 1.65);
+        group.position.y += 0.12;
+        onReady(group);
+      } catch (e) {
+        onErr(e);
+      }
+    };
+    img.onerror = function (e) {
+      onErr(e);
+    };
+    img.src = dataUri;
+  }
+
+  function buildProceduralEntity(cfg) {
+    const root = new THREE.Group();
+    root.name = cfg.id;
+    const primary = new THREE.Color(cfg.primaryColor || '#38BDF8');
+    const accent = new THREE.Color(cfg.accentColor || '#1D4ED8');
+    const bodyMat = new THREE.MeshStandardMaterial({ color: primary, roughness: 0.4, metalness: 0.15 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.35, metalness: 0.35 });
+    const neonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.75 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+
+    const type = cfg.modelType || 'panda';
+
+    if (type === 'panda' || type === 'lion' || type === 'trex' || type === 'triceratops') {
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 22), bodyMat);
+      torso.scale.set(1.0, type === 'trex' ? 1.25 : 1.05, type === 'triceratops' ? 1.45 : 1.1);
+      torso.position.set(0, 0.62, 0);
+      root.add(torso);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, type === 'trex' ? 1.22 : 1.12, type === 'triceratops' ? 0.56 : 0.24);
+
+      const skull = new THREE.Mesh(
+        type === 'trex' ? new THREE.BoxGeometry(0.42, 0.36, 0.58) : new THREE.SphereGeometry(0.36, 26, 20),
+        bodyMat
+      );
+      head.add(skull);
+
+      const snout = new THREE.Group();
+      snout.name = 'mouth';
+      snout.position.set(0, -0.08, type === 'trex' ? 0.32 : 0.28);
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.22), accentMat);
+      snout.add(jaw);
+      head.add(snout);
+      jawNode = snout;
+
+      // Eyes
+      [-0.14, 0.14].forEach((ex) => {
+        const eyePatch = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 12), accentMat);
+        eyePatch.position.set(ex, 0.07, 0.29);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), whiteMat);
+        pupil.position.set(ex, 0.08, 0.34);
+        head.add(eyePatch, pupil);
+      });
+
+      if (type === 'panda') {
+        [-0.26, 0.26].forEach((ex) => {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), accentMat);
+          ear.position.set(ex, 0.30, 0.0);
+          head.add(ear);
+        });
+      } else if (type === 'lion') {
+        const mane = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.12, 14, 32), accentMat);
+        mane.position.z = -0.05;
+        head.add(mane);
+      } else if (type === 'triceratops') {
+        const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.45, 0.08, 24), accentMat);
+        frill.rotation.x = Math.PI * 0.38;
+        frill.position.set(0, 0.24, -0.18);
+        head.add(frill);
+        [-0.16, 0.16].forEach((hx) => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.36, 12), whiteMat);
+          horn.rotation.x = Math.PI * 0.42;
+          horn.position.set(hx, 0.14, 0.34);
+          head.add(horn);
+        });
+      }
+
+      if (type === 'trex' || type === 'triceratops') {
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95, 18), bodyMat);
+        tail.rotation.x = -Math.PI * 0.48;
+        tail.position.set(0, 0.56, -0.68);
+        root.add(tail);
+        wingOrLimbNodes.push(tail);
+      }
+
+      // Legs / arms
+      const legPos = [[-0.25, 0.22, 0.18], [0.25, 0.22, 0.18], [-0.24, 0.22, -0.22], [0.24, 0.22, -0.22]];
+      legPos.forEach((p, idx) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.10, 0.42, 14), idx < 2 ? accentMat : bodyMat);
+        leg.position.set(p[0], p[1], p[2]);
+        root.add(leg);
+        wingOrLimbNodes.push(leg);
+      });
+
+      root.add(head);
+      headNode = head;
+    } else if (type === 'dolphin') {
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), bodyMat);
+      body.scale.set(0.85, 0.92, 2.35);
+      body.position.set(0, 0.72, 0);
+      root.add(body);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 0.76, 0.58);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 16), accentMat);
+      beak.name = 'mouth';
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, -0.02, 0.24);
+      head.add(beak);
+      jawNode = beak;
+      root.add(head);
+      headNode = head;
+
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 12), accentMat);
+      dorsal.rotation.x = -0.35;
+      dorsal.position.set(0, 1.06, -0.05);
+      root.add(dorsal);
+
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.22), accentMat);
+      tail.position.set(0, 0.72, -0.86);
+      root.add(tail);
+      wingOrLimbNodes.push(tail);
+    } else if (type === 'earth' || type === 'saturn') {
+      const planetGroup = new THREE.Group();
+      planetGroup.name = 'head';
+      planetGroup.position.set(0, 0.88, 0);
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.56, 36, 28), bodyMat);
+      planetGroup.add(sphere);
+
+      if (type === 'earth') {
+        for (let i = 0; i < 6; i++) {
+          const cont = new THREE.Mesh(new THREE.SphereGeometry(0.20, 14, 12), accentMat);
+          const a = i * 1.1;
+          cont.position.set(Math.cos(a) * 0.45, Math.sin(a * 1.4) * 0.32, Math.sin(a) * 0.45);
+          cont.scale.set(1.2, 0.7, 0.9);
+          planetGroup.add(cont);
+        }
+        const atmo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.61, 28, 22),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, wireframe: true })
+        );
+        planetGroup.add(atmo);
+      } else {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.72, 1.14, 48),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+        );
+        ring.rotation.x = Math.PI * 0.40;
+        ring.rotation.y = 0.25;
+        planetGroup.add(ring);
+      }
+      root.add(planetGroup);
+      headNode = planetGroup;
+      spinNodes.push(planetGroup);
+    } else if (type === 'rocket') {
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 1.05, 24), bodyMat);
+      hull.position.y = 0.78;
+      root.add(hull);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 24), accentMat);
+      nose.name = 'head';
+      nose.position.y = 1.52;
+      root.add(nose);
+      headNode = nose;
+      const win = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), neonMat);
+      win.position.set(0, 0.95, 0.22);
+      root.add(win);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.36, 0.24), accentMat);
+        fin.position.set(Math.cos(a) * 0.28, 0.36, Math.sin(a) * 0.28);
+        fin.rotation.y = -a;
+        root.add(fin);
+      }
+    } else if (type === 'sportscar' || type === 'rover') {
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(0.86, type === 'rover' ? 0.34 : 0.26, 1.68),
+        bodyMat
+      );
+      chassis.position.y = 0.36;
+      root.add(chassis);
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.26, 0.84),
+        accentMat
+      );
+      cabin.name = 'head';
+      cabin.position.set(0, 0.60, -0.06);
+      root.add(cabin);
+      headNode = cabin;
+
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.08), neonMat);
+      grille.name = 'mouth';
+      grille.position.set(0, 0.32, 0.85);
+      root.add(grille);
+      jawNode = grille;
+
+      const wheelOffsets = [[-0.46, 0.20, 0.52], [0.46, 0.20, 0.52], [-0.46, 0.20, -0.52], [0.46, 0.20, -0.52]];
+      wheelOffsets.forEach((wp) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.14, 20), eyeMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wp[0], wp[1], wp[2]);
+        root.add(wheel);
+        spinNodes.push(wheel);
+      });
+    } else if (type === 'robot') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.44), bodyMat);
+      body.position.y = 0.64;
+      root.add(body);
+      const core = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 12, 24), neonMat);
+      core.position.set(0, 0.66, 0.23);
+      root.add(core);
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 1.24, 0);
+      const helm = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.40, 0.42), accentMat);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), neonMat);
+      visor.position.set(0, 0.04, 0.20);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), whiteMat);
+      mouth.name = 'mouth';
+      mouth.position.set(0, -0.10, 0.21);
+      head.add(helm, visor, mouth);
+      root.add(head);
+      headNode = head;
+      jawNode = mouth;
+      [-0.42, 0.42].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.54, 14), accentMat);
+        arm.position.set(ax, 0.68, 0);
+        root.add(arm);
+        wingOrLimbNodes.push(arm);
+      });
+    } else {
+      // Crystal Lantern / Astro Compass / Solar Pyramid
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.y = 0.84;
+      const geo = type === 'pyramid'
+        ? new THREE.ConeGeometry(0.66, 1.15, 4)
+        : (type === 'compass' ? new THREE.CylinderGeometry(0.56, 0.56, 0.18, 32) : new THREE.OctahedronGeometry(0.54, 0));
+      const mesh = new THREE.Mesh(geo, bodyMat);
+      if (type === 'compass') mesh.rotation.x = Math.PI * 0.35;
+      head.add(mesh);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.035, 14, 48), neonMat);
+      halo.rotation.x = Math.PI / 2;
+      head.add(halo);
+      root.add(head);
+      headNode = head;
+      spinNodes.push(head);
+    }
+
+    normalizeAndCenterModel(root, 1.55);
+    return root;
+  }
+
+  function loadModelIntoScene(cfg) {
+    _entity = cfg;
+    _entityMass = cfg.mass || 1.0;
+    clearCurrentEntity();
+
+    const finishLoad = (modelObj) => {
+      entityRoot = modelObj;
+      physicsAnchor.add(entityRoot);
+      applyNewtonImpulse(0, 1.4, 0, 0.2, 0);
+      if (window.MtBridge && window.MtBridge.onModelReady) {
+        window.MtBridge.onModelReady(cfg.id);
+      }
+    };
+
+    const fallbackProcedural = (errMsg) => {
+      const proc = buildProceduralEntity(cfg);
+      finishLoad(proc);
+      if (errMsg && window.MtBridge && window.MtBridge.onModelError) {
+        window.MtBridge.onModelError(String(errMsg));
+      }
+    };
+
+    if (cfg.source === 'photo-ar' && cfg.localDataUri) {
+      buildSculptedReliefGeometry(
+        cfg.localDataUri,
+        (relief) => finishLoad(relief),
+        (err) => fallbackProcedural(err)
+      );
+      return;
+    }
+
+    if ((cfg.source === 'online-glb' || cfg.source === 'local-model') && (cfg.localDataUri || cfg.remoteUrl)) {
+      const url = cfg.localDataUri || cfg.remoteUrl;
+      const ext = (cfg.fileExt || 'glb').toLowerCase();
+      try {
+        if (ext === 'obj') {
+          const loader = new THREE.OBJLoader();
+          loader.load(url, (obj) => {
+            normalizeAndCenterModel(obj, 1.55);
+            finishLoad(obj);
+          }, undefined, (err) => fallbackProcedural('OBJ load error'));
+        } else if (ext === 'fbx' && THREE.FBXLoader) {
+          const loader = new THREE.FBXLoader();
+          loader.load(url, (fbx) => {
+            normalizeAndCenterModel(fbx, 1.55);
+            if (fbx.animations && fbx.animations.length > 0) {
+              animationMixer = new THREE.AnimationMixer(fbx);
+              animationMixer.clipAction(fbx.animations[0]).play();
+            }
+            finishLoad(fbx);
+          }, undefined, (err) => fallbackProcedural('FBX load error'));
+        } else {
+          const loader = new THREE.GLTFLoader();
+          loader.load(url, (gltf) => {
+            const model = gltf.scene || gltf.scenes[0];
+            normalizeAndCenterModel(model, 1.55);
+            if (gltf.animations && gltf.animations.length > 0) {
+              animationMixer = new THREE.AnimationMixer(model);
+              animationMixer.clipAction(gltf.animations[0]).play();
+            }
+            finishLoad(model);
+          }, undefined, (err) => fallbackProcedural('GLTF/GLB load error'));
+        }
+      } catch (e) {
+        fallbackProcedural(e.message || 'Model parse failure');
+      }
+      return;
+    }
+
+    finishLoad(buildProceduralEntity(cfg));
+  }
+
+  // Trigger Feed / Drink arc to mouth + additive head tilt
+  function triggerFeedOrDrink(kind, itemId, emoji, colorHex) {
+    if (activeItemMesh) {
+      scene.remove(activeItemMesh);
+      activeItemMesh = null;
+    }
+    const prop = buildInteractive3DProp(itemId, emoji, colorHex);
+    const startPos = new THREE.Vector3(0.95, 0.25, 1.85);
+    prop.position.copy(startPos);
+    scene.add(prop);
+    activeItemMesh = prop;
+
+    itemAnim = {
+      kind: kind,
+      elapsed: 0,
+      duration: 0.92,
+      startPos: startPos,
+      controlPos: new THREE.Vector3(0.25, 1.95, 1.15)
+    };
+  }
+
+  // Public API exposed to Android Kotlin WebView
+  window.mtLoadEntity = function (jsonStr) {
+    const cfg = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+    loadModelIntoScene(cfg);
+  };
+
+  window.mtRebuildOnlineModel = function (jsonStr) {
+    const cfg = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+    // Preserve _entity.source explicitly
+    cfg.source = _entity.source || cfg.source;
+    loadModelIntoScene(cfg);
+  };
+
+  window.mtSetViewMode = function (mode) {
+    _viewMode = mode || '3d';
+    updateOverlayVisibility();
+    mtSyncViewport();
+  };
+
+  window.mtSetOverlays = function (jsonStr) {
+    _overlayCfg = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+    updateOverlayVisibility();
+  };
+
+  window.mtSetQuality = function (pixelRatio) {
+    _qualityPixelRatio = Math.max(0.75, Math.min(2.5, Number(pixelRatio) || 1.5));
+    mtSyncViewport();
+  };
+
+  window.mtTriggerAction = function (action, itemId, emoji, colorHex) {
+    if (action === 'eat' || action === 'drink') {
+      triggerFeedOrDrink(action, itemId, emoji, colorHex);
+    } else if (action === 'shake') {
+      phys.shakeTimer = 0.7;
+      applyNewtonImpulse(1.8, 2.1, -0.6, 3.2, -3.5);
+    } else if (action === 'tickle') {
+      phys.tickleTimer = 0.85;
+      applyNewtonImpulse(0.4, 1.6, 0.2, -1.8, 2.4);
+    } else if (action === 'listen') {
+      phys.headTiltAdd = 0.28;
+      applyNewtonImpulse(0, 0.9, 0.3, -1.0, 0.6);
+    }
+  };
+
+  window.mtApplySensorImpulse = function (ax, ay, az) {
+    applyNewtonImpulse(ax * 0.45, ay * 0.35, az * 0.45, az * 0.6, -ax * 0.6);
+  };
+
+  window.mtApplyOpticalFlow = function (dx, dy) {
+    applyNewtonImpulse(dx * 0.5, dy * 0.4, 0, dy * 0.7, -dx * 0.7);
+  };
+
+  window.mtZoom = function (delta) {
+    const offset = camera.position.clone().sub(controls.target);
+    const len = offset.length();
+    const nextLen = THREE.MathUtils.clamp(len + delta, controls.minDistance, controls.maxDistance);
+    offset.setLength(nextLen);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  };
+
+  window.mtResetView = function () {
+    camera.position.set(0, 1.45, 4.3);
+    controls.target.set(0, 0.72, 0);
+    controls.update();
+    phys.pos.set(0, 0, 0);
+    phys.vel.set(0, 0, 0);
+    phys.ang.set(0, 0, 0);
+    phys.angVel.set(0, 0, 0);
+    if (entityRoot) entityRoot.rotation.set(0, 0, 0);
+    applyNewtonImpulse(0, 0.8, 0, 0, 0);
+  };
+
+  function updateOverlayVisibility() {
+    const isCameraBg = (_viewMode === 'ar' || _viewMode === '4d');
+    holoRingGroup.visible = _overlayCfg.holographicRing && (isCameraBg || _viewMode === '3d_plus' || _viewMode === '4d');
+    neonGrid.visible = _overlayCfg.neonGrid && !isCameraBg;
+    starGroup.visible = _overlayCfg.starfield && !isCameraBg;
+    shadowFloor.visible = _overlayCfg.floorShadow;
+    rimLight.intensity = _overlayCfg.rimGlow ? 1.85 : 0.25;
+  }
+
+  window.mtSyncViewport = function (optW, optH) {
+    const w = Math.max(1, optW || stage.clientWidth || window.innerWidth);
+    const h = Math.max(1, optH || stage.clientHeight || window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _qualityPixelRatio));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    stereoCamera.aspect = 0.5;
+  };
+
+  function renderFrame() {
+    const w = renderer.domElement.clientWidth || window.innerWidth;
+    const h = renderer.domElement.clientHeight || window.innerHeight;
+    if (_viewMode === 'vr') {
+      camera.updateMatrixWorld();
+      stereoCamera.aspect = 0.5;
+      stereoCamera.update(camera);
+      renderer.setScissorTest(true);
+      const halfW = Math.floor(w / 2);
+      renderer.setViewport(0, 0, halfW, h);
+      renderer.setScissor(0, 0, halfW, h);
+      renderer.render(scene, stereoCamera.cameraL);
+      renderer.setViewport(halfW, 0, w - halfW, h);
+      renderer.setScissor(halfW, 0, w - halfW, h);
+      renderer.render(scene, stereoCamera.cameraR);
+      renderer.setScissorTest(false);
+    } else {
+      renderer.setViewport(0, 0, w, h);
+      renderer.render(scene, camera);
+    }
+  }
+
+  window.mtSnapshot = function () {
+    mtSyncViewport();
+    renderFrame();
+    return renderer.domElement.toDataURL('image/png');
+  };
+
+  // ResizeObserver & orientationchange auto-sync
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => mtSyncViewport());
+    ro.observe(stage);
+  }
+  window.addEventListener('orientationchange', () => setTimeout(mtSyncViewport, 60));
+  window.addEventListener('resize', () => mtSyncViewport());
+
+  // Touch drag impulse coupled with Newton physics
+  let lastPointer = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    lastPointer = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!lastPointer) return;
+    const dx = (e.clientX - lastPointer.x) * 0.015;
+    const dy = (e.clientY - lastPointer.y) * 0.015;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    applyNewtonImpulse(dx * 0.35, -dy * 0.2, 0, dy * 0.8, -dx * 0.8);
+  });
+  window.addEventListener('pointerup', () => { lastPointer = null; });
+
+  // Main render loop
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, clock.getDelta());
+    const t = clock.elapsedTime;
+
+    controls.update();
+
+    if (animationMixer) {
+      animationMixer.update(dt);
+    }
+
+    // Holographic Ring rotation
+    if (holoRingGroup.visible) {
+      tickGroup.rotation.y += dt * 0.65;
+      midRing.rotation.z -= dt * 0.4;
+      const pulse = 1.0 + Math.sin(t * 3.0) * 0.03;
+      outerRing.scale.set(pulse, pulse, 1);
+    }
+
+    // Starfield slow drift
+    if (starGroup.visible) {
+      starGroup.rotation.y += dt * 0.03;
+    }
+
+    // Spring-mass Newton integration
+    const kPos = 22.0;
+    const dampPos = 6.2;
+    phys.vel.addScaledVector(phys.pos, -kPos * dt);
+    phys.vel.multiplyScalar(Math.max(0, 1.0 - dampPos * dt));
+    phys.pos.addScaledVector(phys.vel, dt);
+
+    const kAng = 24.0;
+    const dampAng = 6.5;
+    phys.angVel.addScaledVector(phys.ang, -kAng * dt);
+    phys.angVel.multiplyScalar(Math.max(0, 1.0 - dampAng * dt));
+    phys.ang.addScaledVector(phys.angVel, dt);
+
+    physicsAnchor.position.copy(phys.pos);
+    if (_viewMode === '4d' || _viewMode === '3d_plus') {
+      physicsAnchor.position.y += Math.sin(t * 2.2) * 0.055;
+    }
+    physicsAnchor.rotation.set(phys.ang.x, 0, phys.ang.z);
+
+    if (entityRoot) {
+      if (phys.shakeTimer > 0) {
+        phys.shakeTimer = Math.max(0, phys.shakeTimer - dt);
+        entityRoot.rotation.z = Math.sin(t * 34.0) * 0.18 * (phys.shakeTimer / 0.7);
+      } else if (phys.tickleTimer > 0) {
+        phys.tickleTimer = Math.max(0, phys.tickleTimer - dt);
+        entityRoot.rotation.y += dt * 3.4;
+      } else {
+        entityRoot.rotation.z = THREE.MathUtils.lerp(entityRoot.rotation.z, 0, dt * 8);
+        if (_viewMode === '4d' || _viewMode === '3d_plus') {
+          entityRoot.rotation.y += dt * 0.45;
+        }
+      }
+
+      // Spin nodes (Earth, Saturn, wheels, crystal)
+      spinNodes.forEach((n) => { n.rotation.y += dt * 0.85; });
+      wingOrLimbNodes.forEach((n, idx) => {
+        n.rotation.x = Math.sin(t * 2.5 + idx) * 0.08;
+      });
+    }
+
+    // Feed / Drink Bezier trajectory toward resolveMouthAnchor() + additive head tilt (+=)
+    if (itemAnim && activeItemMesh) {
+      itemAnim.elapsed += dt;
+      const u = Math.min(1.0, itemAnim.elapsed / itemAnim.duration);
+      const targetMouth = resolveMouthAnchor();
+      const inv = 1.0 - u;
+      const pos = new THREE.Vector3()
+        .addScaledVector(itemAnim.startPos, inv * inv)
+        .addScaledVector(itemAnim.controlPos, 2 * inv * u)
+        .addScaledVector(targetMouth, u * u);
+      activeItemMesh.position.copy(pos);
+      activeItemMesh.rotation.y += dt * 5.0;
+
+      // Shrink cleanly as it enters mouth
+      const scaleFade = u > 0.78 ? Math.max(0.01, (1.0 - u) / 0.22) : 1.0;
+      activeItemMesh.scale.setScalar(scaleFade);
+
+      // Additive head & jaw tilt (+=) compatible with GLB AnimationMixer
+      const biteWave = Math.sin(u * Math.PI);
+      if (headNode) {
+        headNode.rotation.x += biteWave * 0.24;
+      }
+      if (jawNode) {
+        jawNode.rotation.x += Math.sin(u * Math.PI * 3.0) * 0.22;
+      }
+
+      if (u >= 1.0) {
+        scene.remove(activeItemMesh);
+        activeItemMesh = null;
+        itemAnim = null;
+        applyNewtonImpulse(0, 1.15, -0.45, 1.4, 0.3);
+      }
+    } else if (headNode && Math.abs(phys.headTiltAdd) > 0.002) {
+      headNode.rotation.z += phys.headTiltAdd;
+      phys.headTiltAdd *= Math.max(0, 1.0 - dt * 3.5);
+    }
+
+    renderFrame();
+  }
+
+  mtSyncViewport();
+  loadModelIntoScene(_entity);
+  updateOverlayVisibility();
+  animate();
+})();
+</script>
+</body>
+</html>

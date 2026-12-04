@@ -1,0 +1,6 @@
+{
+  "name": "MT-Vist AR",
+  "description": "MT-Vist AR — Explore • Interact • Learn: Interactive 3D, AR, VR, and 4D learning studio with Newton physics, 48kHz spatial audio, 2D-to-3D relief cutout, and gallery capture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
