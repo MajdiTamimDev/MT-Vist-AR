@@ -21,16 +21,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
@@ -83,7 +86,6 @@ import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.PurpleNeon
 import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TopBarHorizontalGradient
 import kotlin.math.roundToInt
 
@@ -163,6 +165,7 @@ fun MtBottomDock(
     val items = listOf(
         DockItem(MainTab.HOME, strings.home, Icons.Default.Home, CyanNeon),
         DockItem(MainTab.GALLERY, strings.gallery, Icons.Default.Collections, ElectricBlue),
+        DockItem(MainTab.PHOTO_STUDIO, strings.photoStudio, Icons.Default.AutoFixHigh, CyanNeon),
         DockItem(MainTab.CAMERA, strings.camera, Icons.Default.CameraAlt, EmeraldNeon),
         DockItem(
             MainTab.RECORD,
@@ -173,16 +176,18 @@ fun MtBottomDock(
         DockItem(MainTab.VIEW_3D, strings.mode3d, Icons.Default.Widgets, CyanNeon),
         DockItem(MainTab.VR, strings.modeVr, Icons.Default.Visibility, PurpleNeon),
         DockItem(MainTab.VIEW_4D, strings.mode4d, Icons.Default.ViewInAr, GoldAccent),
+        DockItem(MainTab.LIBRARY, strings.library, Icons.Default.FolderOpen, EmeraldNeon),
         DockItem(MainTab.GAMES, strings.games, Icons.Default.SportsEsports, EmeraldNeon),
         DockItem(MainTab.FAVORITES, strings.favorites, Icons.Default.Favorite, CoralDanger),
+        DockItem(MainTab.DIAGNOSTICS, strings.diagnostics, Icons.Default.MonitorHeart, CyanNeon),
         DockItem(MainTab.HELP, strings.help, Icons.AutoMirrored.Filled.HelpOutline, CyanNeon),
         DockItem(MainTab.SETTINGS, strings.settings, Icons.Default.Settings, GoldAccent)
     )
 
     Surface(
-        color = CardSurface.copy(alpha = 0.96f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -218,14 +223,14 @@ fun MtBottomDock(
                     Icon(
                         imageVector = item.icon,
                         contentDescription = item.label,
-                        tint = if (selected) item.accent else TextSecondary,
+                        tint = if (selected) item.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = item.label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) TextPrimary else TextSecondary,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
@@ -285,7 +290,7 @@ fun LoadingProcessingModal(
                     Text(
                         text = state.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     LinearProgressIndicator(
@@ -382,7 +387,7 @@ fun SuccessResultModal(
                 Text(
                     text = state.message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(18.dp))
                 Button(

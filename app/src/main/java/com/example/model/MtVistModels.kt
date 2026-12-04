@@ -29,13 +29,16 @@ enum class ViewMode(val label: String, val jsName: String) {
 enum class MainTab {
     HOME,
     GALLERY,
+    PHOTO_STUDIO,
     CAMERA,
     RECORD,
     VIEW_3D,
     VR,
     VIEW_4D,
+    LIBRARY,
     GAMES,
     FAVORITES,
+    DIAGNOSTICS,
     HELP,
     SETTINGS
 }
@@ -66,7 +69,7 @@ enum class EntityAction(val suffix: String) {
 
 data class InteractiveItem(
     val id: String,
-    val emoji: String,
+    val iconKey: String,
     val group: InteractiveItemGroup,
     val nameAr: String,
     val nameEn: String,
@@ -83,7 +86,7 @@ data class InteractiveItem(
 data class CatalogEntity(
     val id: String,
     val category: CategoryId,
-    val emoji: String,
+    val iconKey: String,
     val nameAr: String,
     val nameEn: String,
     val nameFr: String,
@@ -96,7 +99,8 @@ data class CatalogEntity(
     val accentColorHex: String,
     val source: String = "procedural",
     val remoteUrl: String? = null,
-    val localDataUri: String? = null
+    val localDataUri: String? = null,
+    val inspectionSummary: String? = null
 ) {
     fun localizedName(lang: AppLanguage): String = when (lang) {
         AppLanguage.AR -> nameAr
@@ -118,6 +122,25 @@ data class OverlayConfig(
     val floorShadow: Boolean = true,
     val rimGlow: Boolean = true,
     val strongCutout: Boolean = false
+)
+
+data class MaterialStyleConfig(
+    val scale: Float = 1.0f,
+    val roughness: Float = 0.40f,
+    val metallic: Float = 0.15f,
+    val tintHex: String = "#FFFFFF"
+)
+
+data class VrConfig(
+    val headTrackingEnabled: Boolean = true,
+    val ipdMeters: Float = 0.064f,
+    val barrelDistortion: Boolean = true
+)
+
+data class CameraControlsState(
+    val useFrontCamera: Boolean = false,
+    val flashEnabled: Boolean = false,
+    val exposureIndex: Int = 0
 )
 
 data class ProcessModalState(
@@ -148,6 +171,8 @@ data class AppSettings(
     val orientation: OrientationPref = OrientationPref.AUTO,
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val darkTheme: Boolean = true,
+    val ipdMeters: Float = 0.064f,
     val quality: RenderQuality = RenderQuality.HIGH,
     val favoriteIds: Set<String> = setOf("panda", "trex", "earth")
 )

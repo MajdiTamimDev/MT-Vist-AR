@@ -57,12 +57,12 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.img_splash_hero),
+            painter = painterResource(id = R.drawable.photo_splash_hero),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.32f)
+                .alpha(0.36f)
         )
 
         Box(

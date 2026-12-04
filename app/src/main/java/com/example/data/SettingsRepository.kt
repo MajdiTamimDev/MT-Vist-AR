@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -23,6 +24,8 @@ class SettingsRepository(private val context: Context) {
         val ORIENTATION = stringPreferencesKey("orientation")
         val SOUND = booleanPreferencesKey("sound_enabled")
         val VIBRATION = booleanPreferencesKey("vibration_enabled")
+        val DARK_THEME = booleanPreferencesKey("dark_theme")
+        val IPD_METERS = floatPreferencesKey("ipd_meters")
         val QUALITY = stringPreferencesKey("render_quality")
         val FAVORITES = stringSetPreferencesKey("favorite_ids")
     }
@@ -36,6 +39,8 @@ class SettingsRepository(private val context: Context) {
             orientation = OrientationPref.entries.firstOrNull { it.key == orientKey } ?: OrientationPref.AUTO,
             soundEnabled = prefs[Keys.SOUND] ?: true,
             vibrationEnabled = prefs[Keys.VIBRATION] ?: true,
+            darkTheme = prefs[Keys.DARK_THEME] ?: true,
+            ipdMeters = prefs[Keys.IPD_METERS] ?: 0.064f,
             quality = RenderQuality.entries.firstOrNull { it.key == qualityKey } ?: RenderQuality.HIGH,
             favoriteIds = prefs[Keys.FAVORITES] ?: setOf("panda", "trex", "earth")
         )
@@ -55,6 +60,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setVibrationEnabled(enabled: Boolean) {
         context.mtVistDataStore.edit { it[Keys.VIBRATION] = enabled }
+    }
+
+    suspend fun setDarkTheme(dark: Boolean) {
+        context.mtVistDataStore.edit { it[Keys.DARK_THEME] = dark }
+    }
+
+    suspend fun setIpdMeters(ipd: Float) {
+        context.mtVistDataStore.edit { it[Keys.IPD_METERS] = ipd.coerceIn(0.052f, 0.076f) }
     }
 
     suspend fun setQuality(quality: RenderQuality) {
@@ -77,6 +90,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ORIENTATION] = OrientationPref.AUTO.key
             prefs[Keys.SOUND] = true
             prefs[Keys.VIBRATION] = true
+            prefs[Keys.DARK_THEME] = true
+            prefs[Keys.IPD_METERS] = 0.064f
             prefs[Keys.QUALITY] = RenderQuality.HIGH.key
             prefs[Keys.FAVORITES] = setOf("panda", "trex", "earth")
         }

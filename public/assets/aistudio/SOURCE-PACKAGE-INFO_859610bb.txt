@@ -1,0 +1,30 @@
+MT-Vist AR — Source package 2.3.4 (versionCode 13)
+
+This archive contains the Android-native Kotlin/Jetpack Compose project source,
+assets, tests, design references, legacy source references, and GitHub Actions CI.
+It is not a Flutter project.
+
+Build requirements:
+- JDK 17
+- Gradle 8.13
+- Android SDK platform 36 and build tools 36.0.0
+
+Build/test commands:
+  gradle --no-daemon :app:testDebugUnitTest
+  gradle --no-daemon :app:assembleDebug :app:assembleRelease
+
+The release APK produced by CI is unsigned. Do not add signing keys to source control.
+The archive does not include gradle-wrapper.jar; use an installed Gradle 8.13 or
+GitHub Actions workflow, which installs Gradle itself.
+
+Verification performed for this source package:
+- Standalone Kotlin compilation/execution of ModelAssetInspector and NewtonInteractionEngine.
+- Bundled Panda GLB structural validation.
+- OBJ acceptance and malformed GLB rejection checks.
+- Relief exporter source and import-screen integration added; Android Bitmap runtime execution not available in this environment.
+- XML parsing for Android resources and manifest.
+- ZIP integrity validation after packaging.
+
+Not performed here: full Android Gradle build, Android instrumentation tests,
+ARCore device validation, camera recording QA, and production signing.
+See IMPLEMENTATION_STATUS.md and RELEASE-13-NOTES.md.

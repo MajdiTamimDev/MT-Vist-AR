@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,9 +47,9 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.localization.LocalizedStrings
 import com.example.model.CategoryId
+import com.example.ui.components.EntityIconMapper
 import com.example.ui.components.NeonTopBanner
 import com.example.ui.theme.CardSurface
-import com.example.ui.theme.CardSurfaceElevated
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.DeepSpaceBg
 import com.example.ui.theme.ElectricBlue
@@ -59,7 +62,6 @@ import com.example.ui.theme.TextPrimary
 private data class CategoryTileSpec(
     val id: CategoryId,
     val badge: String,
-    val emoji: String,
     val accent: Color,
     @DrawableRes val imageRes: Int
 )
@@ -69,21 +71,23 @@ fun HomeHubScreen(
     strings: LocalizedStrings,
     onOpenCategory: (CategoryId) -> Unit,
     onOpenImport: () -> Unit,
+    onOpenStudio: () -> Unit,
+    onOpenLibrary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tiles = listOf(
-        CategoryTileSpec(CategoryId.ANIMALS, "3D", "🐼", CyanNeon, R.drawable.img_cat_animals_dino),
-        CategoryTileSpec(CategoryId.DINOSAURS, "4D", "🦖", EmeraldNeon, R.drawable.img_cat_animals_dino),
-        CategoryTileSpec(CategoryId.OBJECTS, "3D+", "🏮", GoldAccent, R.drawable.img_cat_objects_more),
-        CategoryTileSpec(CategoryId.VEHICLES, "AR", "🏎️", ElectricBlue, R.drawable.img_cat_space_vehicles),
-        CategoryTileSpec(CategoryId.SPACE, "VR", "🪐", PurpleNeon, R.drawable.img_cat_space_vehicles),
-        CategoryTileSpec(CategoryId.MORE, "2D→3D", "🤖", RoyalIndigo, R.drawable.img_cat_objects_more)
+        CategoryTileSpec(CategoryId.ANIMALS, "3D", CyanNeon, R.drawable.photo_cat_animals),
+        CategoryTileSpec(CategoryId.DINOSAURS, "4D", EmeraldNeon, R.drawable.photo_cat_dinosaurs),
+        CategoryTileSpec(CategoryId.OBJECTS, "3D+", GoldAccent, R.drawable.photo_cat_objects),
+        CategoryTileSpec(CategoryId.VEHICLES, "AR", ElectricBlue, R.drawable.photo_cat_vehicles),
+        CategoryTileSpec(CategoryId.SPACE, "VR", PurpleNeon, R.drawable.photo_cat_space),
+        CategoryTileSpec(CategoryId.MORE, "LAB", RoyalIndigo, R.drawable.photo_cat_more)
     )
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DeepSpaceBg)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -92,7 +96,38 @@ fun HomeHubScreen(
             subtitle = strings.slogan,
             showHomeButton = false,
             trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(
+                        onClick = onOpenStudio,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(DeepSpaceBg.copy(alpha = 0.45f))
+                            .testTag("home_studio_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoFixHigh,
+                            contentDescription = strings.photoStudio,
+                            tint = CyanNeon
+                        )
+                    }
+                    IconButton(
+                        onClick = onOpenLibrary,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(DeepSpaceBg.copy(alpha = 0.45f))
+                            .testTag("home_library_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = strings.library,
+                            tint = EmeraldNeon
+                        )
+                    }
                     IconButton(
                         onClick = onOpenImport,
                         modifier = Modifier
@@ -113,7 +148,6 @@ fun HomeHubScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Fixed non-scrolling responsive grid filling exact available viewport space
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -165,7 +199,7 @@ private fun CategoryCard(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(CardSurface)
-            .border(1.4.dp, spec.accent.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+            .border(1.4.dp, spec.accent.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
     ) {
         Image(
@@ -174,7 +208,7 @@ private fun CategoryCard(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.68f)
+                .alpha(0.88f)
         )
 
         Box(
@@ -183,8 +217,9 @@ private fun CategoryCard(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            CardSurfaceElevated.copy(alpha = 0.25f),
-                            DeepSpaceBg.copy(alpha = 0.88f)
+                            Color.Transparent,
+                            DeepSpaceBg.copy(alpha = 0.35f),
+                            DeepSpaceBg.copy(alpha = 0.90f)
                         )
                     )
                 )
@@ -198,9 +233,9 @@ private fun CategoryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = spec.accent.copy(alpha = 0.24f),
+                color = DeepSpaceBg.copy(alpha = 0.78f),
                 shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, spec.accent)
+                border = BorderStroke(1.dp, spec.accent)
             ) {
                 Text(
                     text = spec.badge,
@@ -210,7 +245,21 @@ private fun CategoryCard(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
-            Text(text = spec.emoji, style = MaterialTheme.typography.headlineSmall)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(DeepSpaceBg.copy(alpha = 0.78f))
+                    .border(1.dp, spec.accent.copy(alpha = 0.7f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = EntityIconMapper.iconForCategory(spec.id),
+                    contentDescription = title,
+                    tint = spec.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
 
         Row(

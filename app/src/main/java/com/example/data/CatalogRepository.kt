@@ -8,28 +8,27 @@ import com.example.model.InteractiveItemGroup
 object CatalogRepository {
     val interactiveItems: List<InteractiveItem> = listOf(
         // Food
-        InteractiveItem("apple", "🍎", InteractiveItemGroup.FOOD, "تفاحة", "Apple", "Pomme", "#EF4444"),
-        InteractiveItem("carrot", "🥕", InteractiveItemGroup.FOOD, "جزرة", "Carrot", "Carotte", "#F97316"),
-        InteractiveItem("fish", "🐟", InteractiveItemGroup.FOOD, "سمكة", "Fish", "Poisson", "#38BDF8"),
-        InteractiveItem("strawberry", "🍓", InteractiveItemGroup.FOOD, "فراولة", "Strawberry", "Fraise", "#EC4899"),
-        InteractiveItem("wheat", "🌾", InteractiveItemGroup.FOOD, "قمح", "Wheat", "Blé", "#FBBF24"),
-        InteractiveItem("flower", "🌸", InteractiveItemGroup.FOOD, "زهرة", "Flower", "Fleur", "#F472B6"),
-        InteractiveItem("energy", "⚡", InteractiveItemGroup.FOOD, "طاقة", "Energy", "Énergie", "#FACC15"),
+        InteractiveItem("apple", "food_fruit", InteractiveItemGroup.FOOD, "تفاحة", "Apple", "Pomme", "#EF4444"),
+        InteractiveItem("carrot", "food_carrot", InteractiveItemGroup.FOOD, "جزرة", "Carrot", "Carotte", "#F97316"),
+        InteractiveItem("fish", "food_fish", InteractiveItemGroup.FOOD, "سمكة", "Fish", "Poisson", "#38BDF8"),
+        InteractiveItem("strawberry", "food_berry", InteractiveItemGroup.FOOD, "فراولة", "Strawberry", "Fraise", "#EC4899"),
+        InteractiveItem("wheat", "food_grain", InteractiveItemGroup.FOOD, "قمح", "Wheat", "Blé", "#FBBF24"),
+        InteractiveItem("flower", "food_flora", InteractiveItemGroup.FOOD, "زهرة", "Flower", "Fleur", "#F472B6"),
+        InteractiveItem("energy", "food_energy", InteractiveItemGroup.FOOD, "طاقة", "Energy", "Énergie", "#FACC15"),
         // Drink
-        InteractiveItem("water", "💧", InteractiveItemGroup.DRINK, "ماء", "Water", "Eau", "#0EA5E9"),
-        InteractiveItem("juice", "🥤", InteractiveItemGroup.DRINK, "عصير", "Juice", "Jus", "#F59E0B"),
+        InteractiveItem("water", "drink_water", InteractiveItemGroup.DRINK, "ماء", "Water", "Eau", "#0EA5E9"),
+        InteractiveItem("juice", "drink_juice", InteractiveItemGroup.DRINK, "عصير", "Juice", "Jus", "#F59E0B"),
         // Items
-        InteractiveItem("lantern", "🏮", InteractiveItemGroup.ITEMS, "فانوس", "Lantern", "Lanterne", "#F59E0B"),
-        InteractiveItem("compass", "🧭", InteractiveItemGroup.ITEMS, "بوصلة", "Compass", "Boussole", "#38BDF8"),
-        InteractiveItem("plant", "🪴", InteractiveItemGroup.ITEMS, "نبتة", "Plant", "Plante", "#10B981")
+        InteractiveItem("lantern", "item_lantern", InteractiveItemGroup.ITEMS, "فانوس", "Lantern", "Lanterne", "#F59E0B"),
+        InteractiveItem("compass", "item_compass", InteractiveItemGroup.ITEMS, "بوصلة", "Compass", "Boussole", "#38BDF8"),
+        InteractiveItem("plant", "item_plant", InteractiveItemGroup.ITEMS, "نبتة", "Plant", "Plante", "#10B981")
     )
 
     val defaultEntities: List<CatalogEntity> = listOf(
-        // 3D Animals
         CatalogEntity(
             id = "panda",
             category = CategoryId.ANIMALS,
-            emoji = "🐼",
+            iconKey = "animal_panda",
             nameAr = "باندا عملاق",
             nameEn = "Giant Panda",
             nameFr = "Panda Géant",
@@ -44,7 +43,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "lion",
             category = CategoryId.ANIMALS,
-            emoji = "🦁",
+            iconKey = "animal_lion",
             nameAr = "أسد السافانا",
             nameEn = "Savanna Lion",
             nameFr = "Lion de Savane",
@@ -59,7 +58,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "dolphin",
             category = CategoryId.ANIMALS,
-            emoji = "🐬",
+            iconKey = "animal_dolphin",
             nameAr = "دلفين المحيط",
             nameEn = "Ocean Dolphin",
             nameFr = "Dauphin Océanique",
@@ -71,11 +70,10 @@ object CatalogRepository {
             primaryColorHex = "#38BDF8",
             accentColorHex = "#0284C7"
         ),
-        // Dinosaurs 4D
         CatalogEntity(
             id = "trex",
             category = CategoryId.DINOSAURS,
-            emoji = "🦖",
+            iconKey = "dino_trex",
             nameAr = "تي ريكس 4D",
             nameEn = "T-Rex 4D",
             nameFr = "T-Rex 4D",
@@ -90,7 +88,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "triceratops",
             category = CategoryId.DINOSAURS,
-            emoji = "🦕",
+            iconKey = "dino_triceratops",
             nameAr = "ترايسيراتوبس",
             nameEn = "Triceratops",
             nameFr = "Tricératops",
@@ -102,11 +100,10 @@ object CatalogRepository {
             primaryColorHex = "#4F8CFF",
             accentColorHex = "#1D4ED8"
         ),
-        // 3D Objects
         CatalogEntity(
             id = "lantern_obj",
             category = CategoryId.OBJECTS,
-            emoji = "🏮",
+            iconKey = "obj_lantern",
             nameAr = "فانوس بلوري",
             nameEn = "Crystal Lantern",
             nameFr = "Lanterne Cristal",
@@ -121,7 +118,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "compass_obj",
             category = CategoryId.OBJECTS,
-            emoji = "🧭",
+            iconKey = "obj_compass",
             nameAr = "بوصلة ملاحية",
             nameEn = "Astro Compass",
             nameFr = "Boussole Astro",
@@ -133,11 +130,10 @@ object CatalogRepository {
             primaryColorHex = "#FBBF24",
             accentColorHex = "#38BDF8"
         ),
-        // Cars & Vehicles
         CatalogEntity(
             id = "sportscar",
             category = CategoryId.VEHICLES,
-            emoji = "🏎️",
+            iconKey = "veh_sportscar",
             nameAr = "سيارة نيون رياضية",
             nameEn = "Neon Hypercar",
             nameFr = "Hypercar Néon",
@@ -152,7 +148,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "rover",
             category = CategoryId.VEHICLES,
-            emoji = "🚙",
+            iconKey = "veh_rover",
             nameAr = "مركبة استكشاف",
             nameEn = "Cyber Rover",
             nameFr = "Rover Cyber",
@@ -164,11 +160,10 @@ object CatalogRepository {
             primaryColorHex = "#F59E0B",
             accentColorHex = "#38BDF8"
         ),
-        // Space & Planets
         CatalogEntity(
             id = "earth",
             category = CategoryId.SPACE,
-            emoji = "🌍",
+            iconKey = "space_earth",
             nameAr = "كوكب الأرض",
             nameEn = "Planet Earth",
             nameFr = "Planète Terre",
@@ -183,7 +178,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "saturn",
             category = CategoryId.SPACE,
-            emoji = "🪐",
+            iconKey = "space_saturn",
             nameAr = "كوكب زحل",
             nameEn = "Ringed Saturn",
             nameFr = "Saturne",
@@ -198,7 +193,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "rocket",
             category = CategoryId.SPACE,
-            emoji = "🚀",
+            iconKey = "space_rocket",
             nameAr = "صاروخ الفضاء",
             nameEn = "Orbital Rocket",
             nameFr = "Fusée Orbitale",
@@ -210,11 +205,10 @@ object CatalogRepository {
             primaryColorHex = "#F8FAFC",
             accentColorHex = "#EF4444"
         ),
-        // More Categories
         CatalogEntity(
             id = "robot",
             category = CategoryId.MORE,
-            emoji = "🤖",
+            iconKey = "more_robot",
             nameAr = "روبوت تعليمي",
             nameEn = "Astro Robot",
             nameFr = "Robot Astro",
@@ -229,7 +223,7 @@ object CatalogRepository {
         CatalogEntity(
             id = "pyramid",
             category = CategoryId.MORE,
-            emoji = "🏛️",
+            iconKey = "more_pyramid",
             nameAr = "هرم الكريستال",
             nameEn = "Solar Pyramid",
             nameFr = "Pyramide Solaire",

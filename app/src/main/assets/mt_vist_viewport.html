@@ -27,6 +27,22 @@
       height: 100%;
       background: transparent;
     }
+    #vr-lens-mask {
+      display: none;
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+    }
+    #vr-lens-mask .vr-eye {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50%;
+      background: radial-gradient(circle at center, rgba(0,0,0,0) 60%, rgba(4,8,18,0.68) 88%, rgba(2,5,12,0.96) 100%);
+      border-right: 1px solid rgba(56,189,248,0.28);
+    }
+    #vr-lens-mask .vr-eye.right { left: 50%; border-right: none; }
   </style>
   <script src="three/three.min.js"></script>
   <script src="three/OrbitControls.js"></script>
@@ -36,11 +52,16 @@
   <script src="three/FBXLoader.js"></script>
 </head>
 <body>
-<div id="stage"></div>
+<div id="stage">
+  <div id="vr-lens-mask">
+    <div class="vr-eye left"></div>
+    <div class="vr-eye right"></div>
+  </div>
+</div>
 <script>
 (function () {
   const stage = document.getElementById('stage');
-  const EMOJI_FONTS = '"Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  const vrLensMask = document.getElementById('vr-lens-mask');
 
   // Core Three.js state
   const scene = new THREE.Scene();
@@ -215,32 +236,44 @@
   let activeItemMesh = null;
   let itemAnim = null;
 
-  function makeEmojiSprite(emoji, colorHex) {
+  let _materialStyle = { scale: 1.0, roughness: 0.40, metallic: 0.15, tintHex: '#FFFFFF' };
+  let _vrState = { yaw: 0, pitch: 0, roll: 0, ipd: 0.064, barrel: true, active: false };
+  let _timelineState = { timeSec: 0, isPlaying: true, speed: 1.0 };
+
+  function makeVectorPropBadge(itemId, colorHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, 256, 256);
 
-    // Subtle neon halo badge behind emoji
-    const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 118);
-    grad.addColorStop(0, (colorHex || '#38BDF8') + '66');
+    const accent = colorHex || '#38BDF8';
+    const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 114);
+    grad.addColorStop(0, accent + '88');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(128, 128, 118, 0, Math.PI * 2);
+    ctx.arc(128, 128, 114, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = '136px ' + EMOJI_FONTS;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(128, 128, 72, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = 'bold 46px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(emoji, 128, 134);
+    const tag = String(itemId || 'ACT').slice(0, 3).toUpperCase();
+    ctx.fillText(tag, 128, 130);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.needsUpdate = true;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
     const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(0.56, 0.56, 0.56);
+    sprite.scale.set(0.52, 0.52, 0.52);
     return sprite;
   }
 
@@ -276,7 +309,7 @@
       group.add(geomMesh);
     }
 
-    const sprite = makeEmojiSprite(emoji, colorHex);
+    const sprite = makeVectorPropBadge(itemId, colorHex);
     sprite.position.set(0, 0.30, 0);
     group.add(sprite);
     return group;
@@ -714,6 +747,7 @@
     const finishLoad = (modelObj) => {
       entityRoot = modelObj;
       physicsAnchor.add(entityRoot);
+      applyMaterialStyleToRoot();
       applyNewtonImpulse(0, 1.4, 0, 0.2, 0);
       if (window.MtBridge && window.MtBridge.onModelReady) {
         window.MtBridge.onModelReady(cfg.id);
@@ -828,6 +862,51 @@
     mtSyncViewport();
   };
 
+  function applyMaterialStyleToRoot() {
+    physicsAnchor.scale.setScalar(THREE.MathUtils.clamp(_materialStyle.scale || 1.0, 0.45, 2.0));
+    if (!entityRoot) return;
+    const tintCol = new THREE.Color(_materialStyle.tintHex || '#FFFFFF');
+    const isNeutralTint = (_materialStyle.tintHex || '#FFFFFF').toUpperCase() === '#FFFFFF';
+    entityRoot.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (typeof m.roughness === 'number') m.roughness = THREE.MathUtils.clamp(_materialStyle.roughness, 0.05, 1.0);
+          if (typeof m.metalness === 'number') m.metalness = THREE.MathUtils.clamp(_materialStyle.metallic, 0.0, 1.0);
+          if (!isNeutralTint && m.color && m.userData) {
+            if (!m.userData.origColor) m.userData.origColor = m.color.clone();
+            m.color.copy(m.userData.origColor).lerp(tintCol, 0.48);
+          } else if (isNeutralTint && m.userData && m.userData.origColor && m.color) {
+            m.color.copy(m.userData.origColor);
+          }
+          m.needsUpdate = true;
+        });
+      }
+    });
+  }
+
+  window.mtApplyMaterialStyle = function (jsonStr) {
+    _materialStyle = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+    applyMaterialStyleToRoot();
+  };
+
+  window.mtApplyVrHeadPose = function (yawRad, pitchRad, rollRad, ipdMeters, barrelDistortion) {
+    _vrState.yaw = Number(yawRad) || 0;
+    _vrState.pitch = Number(pitchRad) || 0;
+    _vrState.roll = Number(rollRad) || 0;
+    _vrState.ipd = THREE.MathUtils.clamp(Number(ipdMeters) || 0.064, 0.052, 0.076);
+    _vrState.barrel = Boolean(barrelDistortion);
+    _vrState.active = true;
+    stereoCamera.eyeSep = _vrState.ipd;
+    vrLensMask.style.display = (_viewMode === 'vr' && _vrState.barrel) ? 'block' : 'none';
+  };
+
+  window.mtSyncTimeline = function (timeSec, isPlaying, speed) {
+    _timelineState.timeSec = Number(timeSec) || 0;
+    _timelineState.isPlaying = Boolean(isPlaying);
+    _timelineState.speed = Number(speed) || 1.0;
+  };
+
   window.mtTriggerAction = function (action, itemId, emoji, colorHex) {
     if (action === 'eat' || action === 'drink') {
       triggerFeedOrDrink(action, itemId, emoji, colorHex);
@@ -879,6 +958,7 @@
     starGroup.visible = _overlayCfg.starfield && !isCameraBg;
     shadowFloor.visible = _overlayCfg.floorShadow;
     rimLight.intensity = _overlayCfg.rimGlow ? 1.85 : 0.25;
+    vrLensMask.style.display = (_viewMode === 'vr' && _vrState.barrel) ? 'block' : 'none';
   }
 
   window.mtSyncViewport = function (optW, optH) {
@@ -895,7 +975,16 @@
     const w = renderer.domElement.clientWidth || window.innerWidth;
     const h = renderer.domElement.clientHeight || window.innerHeight;
     if (_viewMode === 'vr') {
+      if (_vrState.active) {
+        const radius = camera.position.distanceTo(controls.target);
+        camera.position.x = controls.target.x + Math.sin(_vrState.yaw) * Math.cos(_vrState.pitch) * radius;
+        camera.position.y = controls.target.y + Math.sin(_vrState.pitch) * radius + 0.35;
+        camera.position.z = controls.target.z + Math.cos(_vrState.yaw) * Math.cos(_vrState.pitch) * radius;
+        camera.lookAt(controls.target);
+        camera.rotation.z += _vrState.roll * 0.35;
+      }
       camera.updateMatrixWorld();
+      stereoCamera.eyeSep = _vrState.ipd || 0.064;
       stereoCamera.aspect = 0.5;
       stereoCamera.update(camera);
       renderer.setScissorTest(true);
@@ -995,8 +1084,10 @@
         entityRoot.rotation.y += dt * 3.4;
       } else {
         entityRoot.rotation.z = THREE.MathUtils.lerp(entityRoot.rotation.z, 0, dt * 8);
-        if (_viewMode === '4d' || _viewMode === '3d_plus') {
-          entityRoot.rotation.y += dt * 0.45;
+        if (_viewMode === '4d' && !_timelineState.isPlaying) {
+          entityRoot.rotation.y = (_timelineState.timeSec / 10.0) * Math.PI * 2.0;
+        } else if (_viewMode === '4d' || _viewMode === '3d_plus') {
+          entityRoot.rotation.y += dt * 0.45 * (_viewMode === '4d' ? _timelineState.speed : 1.0);
         }
       }
 

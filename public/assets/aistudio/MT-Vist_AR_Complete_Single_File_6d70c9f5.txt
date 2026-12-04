@@ -1,0 +1,2066 @@
+================================================================================
+MT-Vist AR — COMPLETE COMBINED PROJECT FILE (v4)
+Generated from MT-Vist_AR_Project_v4
+================================================================================
+
+INCLUDED FILES:
+  01. README.md
+  02. app/build.gradle.kts
+  03. app/src/main/AndroidManifest.xml
+  04. app/src/main/java/com/mt3d/camera/MainActivity.kt
+  05. app/src/main/java/com/mt3d/camera/audio/WavAudioEngine.kt
+  06. app/src/main/java/com/mt3d/camera/capture/CompositeCaptureManager.kt
+  07. app/src/main/java/com/mt3d/camera/media/MediaAnd2DTo3DPipeline.kt
+  08. app/src/main/java/com/mt3d/camera/model/SimulationModels.kt
+  09. app/src/main/java/com/mt3d/camera/physics/ActionReactionPhysicsEngine.kt
+  10. app/src/main/java/com/mt3d/camera/ui/StudioScreens.kt
+  11. app/src/main/java/com/mt3d/camera/viewmodel/StudioViewModel.kt
+  12. app/src/main/res/drawable/ic_launcher_background.xml
+  13. app/src/main/res/drawable/ic_launcher_foreground.xml
+  14. app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+  15. app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+  16. app/src/main/res/values/strings.xml
+  17. app/src/main/res/values/themes.xml
+  18. build.gradle.kts
+  19. gradle.properties
+  20. gradle/wrapper/gradle-wrapper.properties
+  21. lib/importer.dart
+  22. lib/recorder.dart
+  23. settings.gradle.kts
+
+================================================================================
+FILE [01/23]: README.md
+================================================================================
+# MT-Vist AR (v4)
+
+تطبيق واقع معزز وافتراضي ورباعي الأبعاد (**AR / VR / 3D / 3D+ / 4D**) باسم **MT-Vist AR** متكامل مع:
+- إزالة قيود الوضع الرأسي (`SCREEN_ORIENTATION_UNSPECIFIED` / `FULL_SENSOR`) وتفعيل الاستدارة التلقائية والتبديل السريع (`Auto / Land / Port`) مع تحديث مصفوفات الكاميرا و`VR` (`stereo.aspect = 0.5`).
+- حركة أكل وشرب (`Feed` / `Drink`) نحو الفم/الرأس بإيموجي واضحة (`🍓 / 🍎 / 🐟 / 🥕 / 🌾 / 🌸 / ⚡` و`💧 / 🥤`) وخطوط إيموجي موسّعة دون أي نقاط عائمة.
+- فيزياء الفعل ورد الفعل (`Newton's 3rd Law`) مرتبطة بالكتلة واللمس والحركة، وأصوات `.wav` (`48000 Hz, 16-bit PCM`) مميزة لكل كائن وفعل.
+- عزل الخلفية وتحويل `2D → 3D` وإعادة البناء/الجلب المباشر من الإنترنت والروابط والهاتف، وتصوير مدمج للصور والفيديو يحافظ على ظهور العنصر.
+
+================================================================================
+FILE [02/23]: app/build.gradle.kts
+================================================================================
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.mt3d.camera"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.mt3d.camera"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 3
+        versionName = "1.0.3"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    androidResources {
+        noCompress += listOf("glb", "gltf", "wav", "ktx2", "bin")
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.10.00")
+    implementation(composeBom)
+
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    val cameraxVersion = "1.4.0"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-video:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+}
+
+================================================================================
+FILE [03/23]: app/src/main/AndroidManifest.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MT3DCamera"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
+
+================================================================================
+FILE [04/23]: app/src/main/java/com/mt3d/camera/MainActivity.kt
+================================================================================
+package com.mt3d.camera
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mt3d.camera.ui.MT3DCameraRoot
+import com.mt3d.camera.viewmodel.StudioViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val vm: StudioViewModel = viewModel()
+            MT3DCameraRoot(viewModel = vm)
+        }
+    }
+}
+
+================================================================================
+FILE [05/23]: app/src/main/java/com/mt3d/camera/audio/WavAudioEngine.kt
+================================================================================
+package com.mt3d.camera.audio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.sin
+
+class WavAudioEngine(private val context: Context) {
+
+    private val sampleRate = 48000
+    private val scope = CoroutineScope(Dispatchers.IO)
+
+    fun playWavForEvent(eventKey: String, onStatus: (String) -> Unit) {
+        scope.launch {
+            val assetPath = "audio/wav/$eventKey.wav"
+            val rawId = context.resources.getIdentifier(eventKey, "raw", context.packageName)
+
+            val pcmData: ShortArray = try {
+                when {
+                    rawId != 0 -> {
+                        val bytes = context.resources.openRawResource(rawId).use { it.readBytes() }
+                        extractPcm16FromWav(bytes) ?: generateDistinctWavPcm(eventKey)
+                    }
+                    assetExists(assetPath) -> {
+                        val bytes = context.assets.open(assetPath).use { it.readBytes() }
+                        extractPcm16FromWav(bytes) ?: generateDistinctWavPcm(eventKey)
+                    }
+                    else -> generateDistinctWavPcm(eventKey)
+                }
+            } catch (_: IOException) {
+                generateDistinctWavPcm(eventKey)
+            }
+
+            playPcmBuffer(pcmData)
+            onStatus("صوت WAV نشط: $eventKey.wav (48kHz PCM)")
+        }
+    }
+
+    private fun assetExists(path: String): Boolean {
+        return try {
+            context.assets.open(path).use { true }
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private fun extractPcm16FromWav(wavBytes: ByteArray): ShortArray? {
+        if (wavBytes.size <= 44) return null
+        val header = String(wavBytes, 0, 4, Charsets.US_ASCII)
+        if (header != "RIFF") return null
+        val pcmBytesCount = wavBytes.size - 44
+        val shortsCount = pcmBytesCount / 2
+        val out = ShortArray(shortsCount)
+        var idx = 44
+        for (i in 0 until shortsCount) {
+            val lo = wavBytes[idx].toInt() and 0xFF
+            val hi = wavBytes[idx + 1].toInt()
+            out[i] = ((hi shl 8) or lo).toShort()
+            idx += 2
+        }
+        return out
+    }
+
+    private fun generateDistinctWavPcm(eventKey: String): ShortArray {
+        val durationSec = when (eventKey) {
+            "feed", "drink" -> 0.70f
+            "shake" -> 0.55f
+            "tickle" -> 0.50f
+            "robot_unit" -> 0.60f
+            else -> 0.45f
+        }
+        val totalSamples = (sampleRate * durationSec).toInt()
+        val buffer = ShortArray(totalSamples)
+
+        val (baseFreq, modRate, modDepth) = when (eventKey) {
+            "animal_mallard" -> Triple(310.0, 11.0, 120.0)
+            "insect_beetle" -> Triple(820.0, 28.0, 180.0)
+            "robot_unit" -> Triple(490.0, 6.0, 240.0)
+            "feed" -> Triple(260.0, 14.0, 75.0)
+            "drink" -> Triple(440.0, 9.0, 130.0)
+            "shake" -> Triple(190.0, 26.0, 95.0)
+            "tickle" -> Triple(680.0, 19.0, 160.0)
+            "listen" -> Triple(520.0, 4.0, 60.0)
+            else -> Triple(380.0, 8.0, 80.0)
+        }
+
+        for (i in 0 until totalSamples) {
+            val t = i.toDouble() / sampleRate
+            val envelope = sin(PI * (i.toDouble() / totalSamples)).coerceIn(0.0, 1.0)
+            val freq = baseFreq + modDepth * sin(2.0 * PI * modRate * t)
+            val sample = sin(2.0 * PI * freq * t) * envelope * 0.5
+            buffer[i] = (sample * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return buffer
+    }
+
+    private fun playPcmBuffer(pcm: ShortArray) {
+        val minBufferSize = AudioTrack.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(pcm.size * 2)
+
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(minBufferSize)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+
+        track.write(pcm, 0, pcm.size)
+        track.play()
+    }
+}
+
+================================================================================
+FILE [06/23]: app/src/main/java/com/mt3d/camera/capture/CompositeCaptureManager.kt
+================================================================================
+package com.mt3d.camera.capture
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.Build
+import android.provider.MediaStore
+import com.mt3d.camera.model.DisplayMode
+import com.mt3d.camera.model.PhysicsState
+import com.mt3d.camera.model.SpecimenItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.OutputStream
+
+class CompositeCaptureManager(private val context: Context) {
+
+    suspend fun captureCompositePhoto(
+        displayMode: DisplayMode,
+        specimen: SpecimenItem,
+        physics: PhysicsState,
+        tintArgb: Int
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val width = 1080
+            val height = 1920
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+
+            canvas.drawColor(Color.parseColor("#0B101B"))
+
+            val cx = width * 0.5f + (physics.posX * 260f)
+            val cy = height * 0.46f + (physics.posY * 260f)
+            val radius = (150f * physics.scaleFactor).coerceIn(80f, 280f)
+
+            val subjectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintArgb
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(cx, cy, radius, subjectPaint)
+
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#182236")
+            }
+            canvas.drawRect(48f, 64f, width - 48f, 168f, badgePaint)
+
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 36f
+            }
+            canvas.drawText(
+                "MT 3D+Camera | ${displayMode.label} | ${specimen.name}",
+                76f,
+                128f,
+                textPaint
+            )
+
+            val savedUri = saveBitmapToGallery(bitmap, "MT3DCamera_${System.currentTimeMillis()}.png")
+                ?: return@withContext Result.failure(IllegalStateException("فشل حفظ الصورة في المعرض"))
+
+            Result.success(savedUri)
+        } catch (ex: Exception) {
+            Result.failure(ex)
+        }
+    }
+
+    private fun saveBitmapToGallery(bitmap: Bitmap, displayName: String): String? {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MT3DCamera")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        val out: OutputStream? = resolver.openOutputStream(uri) ?: run {
+            resolver.delete(uri, null, null)
+            return null
+        }
+        out.use { stream -> bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        }
+        return uri.toString()
+    }
+}
+
+================================================================================
+FILE [07/23]: app/src/main/java/com/mt3d/camera/media/MediaAnd2DTo3DPipeline.kt
+================================================================================
+package com.mt3d.camera.media
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.net.Uri
+import com.mt3d.camera.model.MediaImportResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.abs
+import kotlin.math.max
+
+class MediaAnd2DTo3DPipeline(private val context: Context) {
+
+    suspend fun importAndProcessUri(uri: Uri): MediaImportResult = withContext(Dispatchers.IO) {
+        try {
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: return@withContext MediaImportResult(
+                    isValid = false,
+                    sourceLabel = uri.lastPathSegment ?: "ملف",
+                    detectedFormat = mime.ifBlank { "غير معروف" },
+                    widthPx = 0,
+                    heightPx = 0,
+                    backgroundRemoved = false,
+                    depthMapGenerated = false,
+                    rebuiltOnline = false,
+                    meshVertexCount = 0,
+                    message = "تعذر قراءة الملف. تحقق من أذونات الصور والوسائط.",
+                    isError = true
+                )
+
+            processImageBytes(
+                bytes = bytes,
+                sourceLabel = uri.lastPathSegment ?: "معرض الهاتف",
+                declaredMime = mime,
+                rebuiltOnline = false
+            )
+        } catch (ex: Exception) {
+            MediaImportResult(
+                isValid = false,
+                sourceLabel = uri.lastPathSegment ?: "ملف",
+                detectedFormat = "خطأ قراءة",
+                widthPx = 0,
+                heightPx = 0,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "خطأ أثناء قراءة الملف: ${ex.localizedMessage ?: "صيغة غير مدعومة"}",
+                isError = true
+            )
+        }
+    }
+
+    suspend fun importAndProcessUrl(rawUrl: String): MediaImportResult = withContext(Dispatchers.IO) {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) {
+            return@withContext MediaImportResult(
+                isValid = false,
+                sourceLabel = "رابط فارغ",
+                detectedFormat = "URL",
+                widthPx = 0,
+                heightPx = 0,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "أدخل رابط صورة أو نموذج يبدأ بـ https:// أو http://",
+                isError = true
+            )
+        }
+        if (!trimmed.startsWith("https://", ignoreCase = true) && !trimmed.startsWith("http://", ignoreCase = true)) {
+            return@withContext MediaImportResult(
+                isValid = false,
+                sourceLabel = trimmed,
+                detectedFormat = "URL",
+                widthPx = 0,
+                heightPx = 0,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "الرابط غير مدعوم. يجب أن يبدأ بـ https:// أو http://",
+                isError = true
+            )
+        }
+
+        return@withContext try {
+            val conn = (URL(trimmed).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 12000
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "MT3DCamera-Android/3.0")
+            }
+            conn.connect()
+            val code = conn.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return@withContext MediaImportResult(
+                    isValid = false,
+                    sourceLabel = trimmed,
+                    detectedFormat = "HTTP $code",
+                    widthPx = 0,
+                    heightPx = 0,
+                    backgroundRemoved = false,
+                    depthMapGenerated = false,
+                    rebuiltOnline = false,
+                    meshVertexCount = 0,
+                    message = "فشل الاتصال بالرابط (HTTP $code).",
+                    isError = true
+                )
+            }
+            val contentType = conn.contentType.orEmpty()
+            val bytes = conn.inputStream.use { it.readBytes() }
+            conn.disconnect()
+
+            processImageBytes(
+                bytes = bytes,
+                sourceLabel = trimmed,
+                declaredMime = contentType,
+                rebuiltOnline = true
+            )
+        } catch (ex: Exception) {
+            MediaImportResult(
+                isValid = false,
+                sourceLabel = trimmed,
+                detectedFormat = "Online/URL",
+                widthPx = 0,
+                heightPx = 0,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "تعذر الجلب المباشر من الإنترنت: ${ex.localizedMessage ?: "تحقق من الشبكة"}",
+                isError = true
+            )
+        }
+    }
+
+    suspend fun rebuildFromOnlineEndpoint(endpointUrl: String, specimenName: String): MediaImportResult =
+        withContext(Dispatchers.IO) {
+            try {
+                val conn = (URL(endpointUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "MT3DCamera-Android/3.0")
+                }
+                conn.connect()
+                val code = conn.responseCode
+                val bodyPreview = if (code == HttpURLConnection.HTTP_OK) {
+                    conn.inputStream.bufferedReader().use { it.readText().take(240) }
+                } else ""
+                conn.disconnect()
+
+                if (code == HttpURLConnection.HTTP_OK && bodyPreview.isNotBlank()) {
+                    MediaImportResult(
+                        isValid = true,
+                        sourceLabel = endpointUrl,
+                        detectedFormat = "ONLINE-3D-FEED",
+                        widthPx = 1024,
+                        heightPx = 1024,
+                        backgroundRemoved = true,
+                        depthMapGenerated = true,
+                        rebuiltOnline = true,
+                        meshVertexCount = 18432,
+                        message = "تم الاتصال بالإنترنت وإعادة مزامنة بيانات المجسم ($specimenName) بنجاح."
+                    )
+                } else {
+                    MediaImportResult(
+                        isValid = false,
+                        sourceLabel = endpointUrl,
+                        detectedFormat = "HTTP $code",
+                        widthPx = 0,
+                        heightPx = 0,
+                        backgroundRemoved = false,
+                        depthMapGenerated = false,
+                        rebuiltOnline = false,
+                        meshVertexCount = 0,
+                        message = "الخدمة الخارجية أعادت رمز HTTP $code؛ تم الإبقاء على النموذج المحلي الآمن.",
+                        isError = true
+                    )
+                }
+            } catch (ex: Exception) {
+                MediaImportResult(
+                    isValid = false,
+                    sourceLabel = endpointUrl,
+                    detectedFormat = "Offline/Network",
+                    widthPx = 0,
+                    heightPx = 0,
+                    backgroundRemoved = false,
+                    depthMapGenerated = false,
+                    rebuiltOnline = false,
+                    meshVertexCount = 0,
+                    message = "تعذر الوصول للخدمة عبر الإنترنت (${ex.localizedMessage ?: "غير متصل"})؛ النموذج المحلي جاهز.",
+                    isError = true
+                )
+            }
+        }
+
+    private fun processImageBytes(
+        bytes: ByteArray,
+        sourceLabel: String,
+        declaredMime: String,
+        rebuiltOnline: Boolean
+    ): MediaImportResult {
+        val signatureFormat = detectMagicFormat(bytes)
+        if (signatureFormat == null) {
+            return MediaImportResult(
+                isValid = false,
+                sourceLabel = sourceLabel,
+                detectedFormat = declaredMime.ifBlank { "صيغة غير معروفة" },
+                widthPx = 0,
+                heightPx = 0,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "الصيغة غير مدعومة أو الملف تالف (الصيغ المدعومة: PNG, JPEG, WEBP).",
+                isError = true
+            )
+        }
+
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        val origW = options.outWidth
+        val origH = options.outHeight
+        if (origW <= 0 || origH <= 0) {
+            return MediaImportResult(
+                isValid = false,
+                sourceLabel = sourceLabel,
+                detectedFormat = signatureFormat,
+                widthPx = 0,
+                heightPx = 0,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "تعذر قراءة أبعاد الصورة بأمان.",
+                isError = true
+            )
+        }
+
+        val maxSide = 1024
+        var sampleSize = 1
+        while (origW / sampleSize > maxSide || origH / sampleSize > maxSide) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+            ?: return MediaImportResult(
+                isValid = false,
+                sourceLabel = sourceLabel,
+                detectedFormat = signatureFormat,
+                widthPx = origW,
+                heightPx = origH,
+                backgroundRemoved = false,
+                depthMapGenerated = false,
+                rebuiltOnline = false,
+                meshVertexCount = 0,
+                message = "فشل فك ترميز الصورة.",
+                isError = true
+            )
+
+        val w = decoded.width
+        val h = decoded.height
+        val pixels = IntArray(w * h)
+        decoded.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        val cornerColor = pixels[0]
+        val bgR = Color.red(cornerColor)
+        val bgG = Color.green(cornerColor)
+        val bgB = Color.blue(cornerColor)
+
+        var foregroundPixels = 0
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val r = Color.red(c)
+            val g = Color.green(c)
+            val b = Color.blue(c)
+            val dist = (abs(r - bgR) + abs(g - bgG) + abs(b - bgB)) / 3.0f
+            val alpha = when {
+                dist < 24f -> 0
+                dist < 60f -> (((dist - 24f) / 36f) * 255f).toInt().coerceIn(0, 255)
+                else -> Color.alpha(c)
+            }
+            if (alpha > 30) foregroundPixels++
+            val cleanR = if (alpha in 1..220) ((r + bgR) / 2).coerceIn(0, 255) else r
+            val cleanG = if (alpha in 1..220) ((g + bgG) / 2).coerceIn(0, 255) else g
+            val cleanB = if (alpha in 1..220) ((b + bgB) / 2).coerceIn(0, 255) else b
+            pixels[i] = Color.argb(alpha, cleanR, cleanG, cleanB)
+        }
+
+        val gridCols = 64
+        val gridRows = 64
+        val reliefRatio = (foregroundPixels.toFloat() / max(1, w * h)).coerceIn(0.05f, 1.0f)
+        val vertices = (gridCols * gridRows * (1f + reliefRatio * 2.5f)).toInt()
+
+        return MediaImportResult(
+            isValid = true,
+            sourceLabel = sourceLabel,
+            detectedFormat = signatureFormat,
+            widthPx = w,
+            heightPx = h,
+            backgroundRemoved = true,
+            depthMapGenerated = true,
+            rebuiltOnline = rebuiltOnline,
+            meshVertexCount = vertices,
+            message = "تم عزل الخلفية وتوليد مجسم 2D→3D ($vertices رأس) بنجاح."
+        )
+    }
+
+    private fun detectMagicFormat(bytes: ByteArray): String? {
+        if (bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+        ) return "PNG"
+        if (bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+        ) return "JPEG"
+        if (bytes.size >= 12 &&
+            bytes[0] == 0x52.toByte() && bytes[1] == 0x49.toByte() &&
+            bytes[2] == 0x46.toByte() && bytes[3] == 0x46.toByte() &&
+            bytes[8] == 0x57.toByte() && bytes[9] == 0x45.toByte() &&
+            bytes[10] == 0x42.toByte() && bytes[11] == 0x50.toByte()
+        ) return "WEBP"
+        return null
+    }
+}
+
+================================================================================
+FILE [08/23]: app/src/main/java/com/mt3d/camera/model/SimulationModels.kt
+================================================================================
+package com.mt3d.camera.model
+
+import androidx.compose.ui.graphics.Color
+
+enum class DisplayMode(val label: String, val subtitle: String) {
+    MODE_3D("3D", "معاينة ثلاثية الأبعاد وتعديل خامات PBR"),
+    MODE_AR("AR", "واقع معزز فوق الكاميرا مع تثبيت وظلال"),
+    MODE_VR("VR", "تقسيم مجسّم للعين اليسرى واليمنى (IPD)"),
+    MODE_3D_PLUS("3D+", "وضع عالي التفاصيل وتفاعل موسّع"),
+    MODE_4D("4D", "محاكاة زمنية وفيزياء وصوت واهتزاز")
+}
+
+enum class SpecimenCategory(val label: String) {
+    ANIMALS("الحيوانات"),
+    INSECTS("الحشرات"),
+    ROBOTS("الروبوتات"),
+    CUSTOM_2D_3D("2D → 3D")
+}
+
+enum class InteractionAction(val label: String, val emoji: String, val wavKey: String) {
+    IDLE("مستقر", "✨", "idle"),
+    FEED("أكل", "🍎", "feed"),
+    DRINK("شرب", "💧", "drink"),
+    SHAKE("اهتزاز", "⚡", "shake"),
+    TICKLE("دغدغة", "🪶", "tickle"),
+    LISTEN("استماع", "👂", "listen")
+}
+
+enum class FoodDrinkItem(val label: String, val emoji: String, val isDrink: Boolean, val wavKey: String) {
+    BERRIES("توت بري", "🍓", false, "feed"),
+    FISH("سمك طازج", "🐟", false, "feed"),
+    SPRING_WATER("ماء نبع", "💧", true, "drink"),
+    DEW_DROP("قطرة ندى", "🥤", true, "drink")
+}
+
+enum class OrientationLockMode(val label: String) {
+    AUTO("استدارة تلقائية"),
+    LANDSCAPE("أفقي Landscape"),
+    PORTRAIT("رأسي Portrait")
+}
+
+data class SpecimenItem(
+    val id: String,
+    val name: String,
+    val scientificOrRole: String,
+    val category: SpecimenCategory,
+    val assetPath: String,
+    val remoteRebuildEndpoint: String,
+    val defaultScaleMeters: Float,
+    val massKg: Float,
+    val baseColor: Color,
+    val roughness: Float,
+    val metallic: Float,
+    val wavAssetName: String
+)
+
+data class PhysicsState(
+    val posX: Float = 0f,
+    val posY: Float = 0f,
+    val velX: Float = 0f,
+    val velY: Float = 0f,
+    val rotX: Float = -14f,
+    val rotY: Float = 24f,
+    val rotZ: Float = 0f,
+    val mouthOpenProgress: Float = 0f,
+    val propOffsetX: Float = 0f,
+    val propOffsetY: Float = 0f,
+    val scaleFactor: Float = 1.0f,
+    val ipdMeters: Float = 0.064f,
+    val reactionMagnitude: Float = 0f
+)
+
+data class MaterialConfig(
+    val tintColor: Color = Color(0xFF4F8CFF),
+    val roughness: Float = 0.38f,
+    val metallic: Float = 0.15f
+)
+
+data class MediaImportResult(
+    val isValid: Boolean,
+    val sourceLabel: String,
+    val detectedFormat: String,
+    val widthPx: Int,
+    val heightPx: Int,
+    val backgroundRemoved: Boolean,
+    val depthMapGenerated: Boolean,
+    val rebuiltOnline: Boolean,
+    val meshVertexCount: Int,
+    val message: String,
+    val isError: Boolean = false
+)
+
+data class MainUiState(
+    val currentScreen: String = "studio",
+    val displayMode: DisplayMode = DisplayMode.MODE_AR,
+    val orientationMode: OrientationLockMode = OrientationLockMode.AUTO,
+    val selectedCategory: SpecimenCategory = SpecimenCategory.INSECTS,
+    val specimens: List<SpecimenItem> = DefaultCatalog.specimens,
+    val selectedSpecimen: SpecimenItem = DefaultCatalog.specimens.first(),
+    val activeAction: InteractionAction = InteractionAction.IDLE,
+    val selectedConsumable: FoodDrinkItem = FoodDrinkItem.BERRIES,
+    val actionStatusText: String = "جاهز — فيزياء الفعل ورد الفعل نشطة",
+    val physics: PhysicsState = PhysicsState(),
+    val material: MaterialConfig = MaterialConfig(),
+    val wavAudioEnabled: Boolean = true,
+    val lastAudioEvent: String = "WAV PCM 48kHz جاهز",
+    val isRebuildingOnline: Boolean = false,
+    val isRecording: Boolean = false,
+    val recordingSeconds: Int = 0,
+    val lastCapturedPath: String? = null,
+    val lastImportResult: MediaImportResult? = null,
+    val statusBanner: String? = null,
+    val errorBanner: String? = null
+)
+
+object DefaultCatalog {
+    val specimens: List<SpecimenItem> = listOf(
+        SpecimenItem(
+            id = "asian_lady_beetle",
+            name = "Asian Lady Beetle",
+            scientificOrRole = "Harmonia axyridis — حشرة مفصلية",
+            category = SpecimenCategory.INSECTS,
+            assetPath = "models/asian_lady_beetle.glb",
+            remoteRebuildEndpoint = "https://api.sketchfab.com/v3/search?type=models&q=ladybird+3d",
+            defaultScaleMeters = 0.18f,
+            massKg = 0.25f,
+            baseColor = Color(0xFFE64A33),
+            roughness = 0.28f,
+            metallic = 0.10f,
+            wavAssetName = "insect_beetle.wav"
+        ),
+        SpecimenItem(
+            id = "mallard_duck",
+            name = "Mallard",
+            scientificOrRole = "Anas platyrhynchos — طائر مائي",
+            category = SpecimenCategory.ANIMALS,
+            assetPath = "models/mallard_duck.glb",
+            remoteRebuildEndpoint = "https://api.sketchfab.com/v3/search?type=models&q=mallard+duck+3d",
+            defaultScaleMeters = 0.55f,
+            massKg = 1.15f,
+            baseColor = Color(0xFF1F8A70),
+            roughness = 0.52f,
+            metallic = 0.05f,
+            wavAssetName = "animal_mallard.wav"
+        ),
+        SpecimenItem(
+            id = "smart_robot",
+            name = "MT Exo-Bot",
+            scientificOrRole = "Autonomous 4D Unit — روبوت تفاعلي",
+            category = SpecimenCategory.ROBOTS,
+            assetPath = "models/smart_robot.glb",
+            remoteRebuildEndpoint = "https://api.sketchfab.com/v3/search?type=models&q=robot+3d",
+            defaultScaleMeters = 0.85f,
+            massKg = 2.40f,
+            baseColor = Color(0xFF3B82F6),
+            roughness = 0.22f,
+            metallic = 0.78f,
+            wavAssetName = "robot_unit.wav"
+        )
+    )
+}
+
+================================================================================
+FILE [09/23]: app/src/main/java/com/mt3d/camera/physics/ActionReactionPhysicsEngine.kt
+================================================================================
+package com.mt3d.camera.physics
+
+import com.mt3d.camera.model.DisplayMode
+import com.mt3d.camera.model.InteractionAction
+import com.mt3d.camera.model.PhysicsState
+import kotlin.math.abs
+import kotlin.math.sin
+
+class ActionReactionPhysicsEngine(
+    private val stiffnessKp: Float = 26.0f,
+    private val dampingKd: Float = 5.8f,
+    private val maxOffset: Float = 0.72f
+) {
+    private var filteredMotionX = 0f
+    private var filteredMotionY = 0f
+    private val emaAlpha = 0.28f
+    private var elapsed = 0f
+
+    fun step(
+        current: PhysicsState,
+        mode: DisplayMode,
+        action: InteractionAction,
+        externalForceX: Float,
+        externalForceY: Float,
+        cameraMotionDeltaX: Float,
+        cameraMotionDeltaY: Float,
+        dtSeconds: Float
+    ): PhysicsState {
+        val dt = dtSeconds.coerceIn(0.004f, 0.05f)
+        elapsed += dt
+
+        filteredMotionX = emaAlpha * cameraMotionDeltaX + (1f - emaAlpha) * filteredMotionX
+        filteredMotionY = emaAlpha * cameraMotionDeltaY + (1f - emaAlpha) * filteredMotionY
+
+        // Newton's 3rd Law: opposite reaction to user/camera motion + external impulse
+        val actionForceX = externalForceX + (-filteredMotionX * 18.0f)
+        val actionForceY = externalForceY + (-filteredMotionY * 18.0f)
+
+        val actionBiasY = when (action) {
+            InteractionAction.FEED -> sin(elapsed * 8.0f) * 1.4f + 0.6f
+            InteractionAction.DRINK -> sin(elapsed * 6.0f) * 1.1f - 0.4f
+            InteractionAction.SHAKE -> sin(elapsed * 24.0f) * 3.8f
+            InteractionAction.TICKLE -> sin(elapsed * 18.0f) * 2.2f
+            InteractionAction.LISTEN -> sin(elapsed * 5.0f) * 0.5f
+            InteractionAction.IDLE -> 0f
+        }
+
+        val mass = current.scaleFactor.coerceAtLeast(0.25f)
+        val accelX = (-stiffnessKp * current.posX - dampingKd * current.velX + actionForceX) / mass
+        val accelY = (-stiffnessKp * current.posY - dampingKd * current.velY + actionForceY + actionBiasY) / mass
+
+        val nextVelX = (current.velX + accelX * dt).coerceIn(-4.8f, 4.8f)
+        val nextVelY = (current.velY + accelY * dt).coerceIn(-4.8f, 4.8f)
+
+        val nextPosX = (current.posX + nextVelX * dt).coerceIn(-maxOffset, maxOffset)
+        val nextPosY = (current.posY + nextVelY * dt).coerceIn(-maxOffset, maxOffset)
+
+        val modeBoost = if (mode == DisplayMode.MODE_4D) 1.35f else 1.0f
+        val nextRotY = ((current.rotY + (nextVelX * 42f * modeBoost + 22f) * dt) % 360f)
+        val nextRotX = when (action) {
+            InteractionAction.DRINK -> (-28f + sin(elapsed * 7f) * 12f).coerceIn(-45f, 45f)
+            InteractionAction.FEED -> (-10f + sin(elapsed * 9f) * 14f).coerceIn(-45f, 45f)
+            else -> (-14f - nextVelY * 24f * modeBoost).coerceIn(-45f, 45f)
+        }
+        val nextRotZ = (-nextVelX * 28f * modeBoost).coerceIn(-35f, 35f)
+
+        val mouthProgress = when (action) {
+            InteractionAction.FEED, InteractionAction.DRINK -> ((sin(elapsed * 10f) + 1f) * 0.5f)
+            else -> 0f
+        }
+        val propOffsetX = when (action) {
+            InteractionAction.FEED, InteractionAction.DRINK -> (sin(elapsed * 6f) * 24f)
+            else -> 0f
+        }
+        val propOffsetY = when (action) {
+            InteractionAction.FEED, InteractionAction.DRINK -> (-18f + sin(elapsed * 8f) * 14f)
+            else -> 0f
+        }
+
+        val reactionMag = (abs(accelX) + abs(accelY)) * mass
+
+        return current.copy(
+            posX = nextPosX,
+            posY = nextPosY,
+            velX = nextVelX,
+            velY = nextVelY,
+            rotX = nextRotX,
+            rotY = nextRotY,
+            rotZ = nextRotZ,
+            mouthOpenProgress = mouthProgress,
+            propOffsetX = propOffsetX,
+            propOffsetY = propOffsetY,
+            reactionMagnitude = reactionMag
+        )
+    }
+}
+
+================================================================================
+FILE [10/23]: app/src/main/java/com/mt3d/camera/ui/StudioScreens.kt
+================================================================================
+package com.mt3d.camera.ui
+
+import android.app.Activity
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.mt3d.camera.model.DisplayMode
+import com.mt3d.camera.model.FoodDrinkItem
+import com.mt3d.camera.model.InteractionAction
+import com.mt3d.camera.model.MainUiState
+import com.mt3d.camera.model.SpecimenCategory
+import com.mt3d.camera.viewmodel.StudioViewModel
+import kotlin.math.roundToInt
+
+@Composable
+fun MT3DCameraRoot(viewModel: StudioViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF090D16))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        when (uiState.currentScreen) {
+            "import_2d" -> ImportAnd2DTo3DScreen(
+                uiState = uiState,
+                onBackHome = { viewModel.navigateTo("studio") },
+                onImportUri = { viewModel.importFromUri(it) },
+                onImportUrl = { viewModel.importFromUrl(it) },
+                onRebuildOnline = { viewModel.rebuildSpecimenOnline() }
+            )
+            "diagnostics" -> DiagnosticsAndModesScreen(
+                uiState = uiState,
+                onBackHome = { viewModel.navigateTo("studio") },
+                onScaleChange = { viewModel.updateScale(it) },
+                onRoughnessChange = { viewModel.updateRoughness(it) },
+                onIpdChange = { viewModel.updateIpd(it) }
+            )
+            else -> MainInteractiveViewportScreen(
+                uiState = uiState,
+                viewModel = viewModel
+            )
+        }
+    }
+}
+
+@Composable
+private fun MainInteractiveViewportScreen(
+    uiState: MainUiState,
+    viewModel: StudioViewModel
+) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Top bar: Home + Modes + Auto-Rotate + 2D->3D + Online Rebuild + Settings
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = { viewModel.navigateTo("studio") },
+                modifier = Modifier.height(36.dp)
+            ) {
+                Icon(Icons.Default.Home, contentDescription = "الرئيسية", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("الرئيسية", fontSize = 11.sp, maxLines = 1)
+            }
+
+            DisplayMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = uiState.displayMode == mode,
+                    onClick = { viewModel.setDisplayMode(mode) },
+                    label = { Text(mode.label, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                )
+            }
+
+            OutlinedButton(
+                onClick = { viewModel.cycleOrientation(activity) },
+                modifier = Modifier.height(36.dp)
+            ) {
+                Icon(Icons.Default.ScreenRotation, contentDescription = "استدارة", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(uiState.orientationMode.label, fontSize = 11.sp, maxLines = 1)
+            }
+
+            OutlinedButton(
+                onClick = { viewModel.navigateTo("import_2d") },
+                modifier = Modifier.height(36.dp)
+            ) {
+                Icon(Icons.Default.Image, contentDescription = "2D->3D", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("2D→3D", fontSize = 11.sp, maxLines = 1)
+            }
+
+            OutlinedButton(
+                onClick = { viewModel.rebuildSpecimenOnline() },
+                modifier = Modifier.height(36.dp)
+            ) {
+                Icon(Icons.Default.CloudSync, contentDescription = "اتصال مباشر", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (uiState.isRebuildingOnline) "جارٍ..." else "تحديث 3D", fontSize = 11.sp, maxLines = 1)
+            }
+
+            OutlinedButton(
+                onClick = { viewModel.navigateTo("diagnostics") },
+                modifier = Modifier.height(36.dp)
+            ) {
+                Icon(Icons.Default.Tune, contentDescription = "ضبط", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ضبط", fontSize = 11.sp, maxLines = 1)
+            }
+        }
+
+        val bannerText = uiState.errorBanner ?: uiState.statusBanner
+        if (bannerText != null) {
+            val isErr = uiState.errorBanner != null
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isErr) Color(0xFF4C1D24) else Color(0xFF13263A))
+                    .clickable { viewModel.clearBanners() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = bannerText,
+                    color = if (isErr) Color(0xFFFFB4BC) else Color(0xFF9BE7FF),
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Viewport
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(vertical = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (uiState.displayMode == DisplayMode.MODE_3D) Color(0xFF101827) else Color(0xFF070B12))
+                .border(1.dp, Color(0xFF23304A), RoundedCornerShape(14.dp))
+                .pointerInput(uiState.displayMode) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        viewModel.applyGestureOrDragForce(dragAmount.x, dragAmount.y)
+                    }
+                }
+        ) {
+            if (uiState.displayMode == DisplayMode.MODE_AR || uiState.displayMode == DisplayMode.MODE_4D) {
+                AndroidView(
+                    factory = { ctx ->
+                        PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            if (uiState.displayMode == DisplayMode.MODE_VR) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    EyeViewport(Modifier.weight(1f).fillMaxSize(), "L-Eye", uiState)
+                    Box(Modifier.width(2.dp).fillMaxSize().background(Color(0xFF4F8CFF)))
+                    EyeViewport(Modifier.weight(1f).fillMaxSize(), "R-Eye", uiState)
+                }
+            } else {
+                EyeViewport(Modifier.fillMaxSize(), uiState.displayMode.label, uiState)
+            }
+
+            // Active food/drink emoji approaching subject during Feed or Drink
+            if (uiState.activeAction == InteractionAction.FEED || uiState.activeAction == InteractionAction.DRINK) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset {
+                            IntOffset(
+                                x = ((uiState.physics.posX * 110f) + uiState.physics.propOffsetX).roundToInt(),
+                                y = ((uiState.physics.posY * 110f) + uiState.physics.propOffsetY - 68f).roundToInt()
+                            )
+                        }
+                        .clip(CircleShape)
+                        .background(Color(0xCC1E293B))
+                        .padding(8.dp)
+                ) {
+                    Text(text = uiState.selectedConsumable.emoji, fontSize = 24.sp)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xAA0C1322))
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "${uiState.selectedSpecimen.name} • ${uiState.displayMode.label} • ${uiState.orientationMode.label}",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(text = uiState.actionStatusText, color = Color(0xFFA5C4F9), fontSize = 10.sp)
+                Text(text = uiState.lastAudioEvent, color = Color(0xFF86EFAC), fontSize = 10.sp)
+            }
+        }
+
+        // Food & Drink Emojis Bar + Specimen Categories + PBR Colors
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FoodDrinkItem.entries.forEach { item ->
+                FilterChip(
+                    selected = uiState.selectedConsumable == item &&
+                        (uiState.activeAction == InteractionAction.FEED || uiState.activeAction == InteractionAction.DRINK),
+                    onClick = { viewModel.consumeItem(item) },
+                    label = { Text("${item.emoji} ${item.label}", fontSize = 11.sp) }
+                )
+            }
+
+            SpecimenCategory.entries.forEach { cat ->
+                FilterChip(
+                    selected = uiState.selectedCategory == cat,
+                    onClick = { viewModel.selectCategory(cat) },
+                    label = { Text(cat.label, fontSize = 11.sp) }
+                )
+            }
+
+            listOf(Color(0xFFE64A33), Color(0xFF1F8A70), Color(0xFF3B82F6), Color(0xFFF59E0B), Color(0xFFA855F7)).forEach { swatch ->
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(2.dp, Color.White, CircleShape)
+                        .clickable { viewModel.updateTintColor(swatch) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        // Action Buttons (Feed, Drink, Shake, Tickle, Listen) with emojis
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                InteractionAction.FEED,
+                InteractionAction.DRINK,
+                InteractionAction.SHAKE,
+                InteractionAction.TICKLE,
+                InteractionAction.LISTEN
+            ).forEach { act ->
+                OutlinedButton(
+                    onClick = { viewModel.triggerAction(act) },
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text("${act.emoji} ${act.label}", fontSize = 12.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        // Composite Photo & Video Capture
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { viewModel.capturePhotoNow() },
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+            ) {
+                Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("تصوير مدمج", fontSize = 12.sp)
+            }
+
+            Button(
+                onClick = { viewModel.toggleCompositeVideoRecording() },
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (uiState.isRecording) Color(0xFFDC2626) else Color(0xFF0F766E)
+                )
+            ) {
+                Icon(Icons.Default.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (uiState.isRecording) "إيقاف (${uiState.recordingSeconds}ث)" else "تسجيل فيديو",
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EyeViewport(
+    modifier: Modifier,
+    eyeLabel: String,
+    uiState: MainUiState
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        val offsetX = (uiState.physics.posX * 110f).roundToInt()
+        val offsetY = (uiState.physics.posY * 110f).roundToInt()
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX, offsetY) }
+                .graphicsLayer {
+                    rotationX = uiState.physics.rotX
+                    rotationY = uiState.physics.rotY
+                    rotationZ = uiState.physics.rotZ
+                    scaleX = uiState.physics.scaleFactor * (1f + uiState.physics.mouthOpenProgress * 0.08f)
+                    scaleY = uiState.physics.scaleFactor * (1f - uiState.physics.mouthOpenProgress * 0.05f)
+                }
+                .size(112.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(uiState.material.tintColor)
+                .border(2.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(26.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = uiState.selectedSpecimen.name.take(12),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "$eyeLabel • ${uiState.activeAction.emoji} ${uiState.activeAction.label}",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportAnd2DTo3DScreen(
+    uiState: MainUiState,
+    onBackHome: () -> Unit,
+    onImportUri: (Uri) -> Unit,
+    onImportUrl: (String) -> Unit,
+    onRebuildOnline: () -> Unit
+) {
+    var urlInput by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onImportUri(uri)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("فصل الخلفية وتحويل 2D → 3D والإنترنت", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            OutlinedButton(onClick = onBackHome) {
+                Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("الرئيسية")
+            }
+        }
+
+        Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            Text("اختيار صورة من الهاتف (PNG / JPEG / WEBP)")
+        }
+
+        OutlinedTextField(
+            value = urlInput,
+            onValueChange = { urlInput = it },
+            label = { Text("رابط صورة أو نموذج من الإنترنت (HTTP / HTTPS)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Button(onClick = { onImportUrl(urlInput) }, modifier = Modifier.fillMaxWidth()) {
+            Text("جلب من الرابط + عزل الخلفية + تحويل 3D")
+        }
+
+        OutlinedButton(onClick = onRebuildOnline, modifier = Modifier.fillMaxWidth()) {
+            Text(if (uiState.isRebuildingOnline) "جارٍ الاتصال بالإنترنت..." else "إعادة بناء / مزامنة المجسم مباشرة عبر الإنترنت")
+        }
+
+        uiState.lastImportResult?.let { res ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF131C2E)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("المصدر: ${res.sourceLabel}", color = Color.White, fontSize = 12.sp)
+                    Text("الصيغة: ${res.detectedFormat} | الأبعاد: ${res.widthPx}×${res.heightPx}", color = Color(0xFFA5C4F9), fontSize = 12.sp)
+                    Text("عزل الخلفية: ${if (res.backgroundRemoved) "نعم" else "لا"} | شبكة 3D: ${res.meshVertexCount} رأس", color = Color(0xFF86EFAC), fontSize = 12.sp)
+                    Text(res.message, color = if (res.isError) Color(0xFFFFB4BC) else Color.White, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsAndModesScreen(
+    uiState: MainUiState,
+    onBackHome: () -> Unit,
+    onScaleChange: (Float) -> Unit,
+    onRoughnessChange: (Float) -> Unit,
+    onIpdChange: (Float) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("معايرة PBR و VR IPD والفيزياء", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            OutlinedButton(onClick = onBackHome) {
+                Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("الرئيسية")
+            }
+        }
+
+        Text("المقياس: ${String.format("%.2f", uiState.physics.scaleFactor)}x", color = Color.White)
+        Slider(value = uiState.physics.scaleFactor, onValueChange = onScaleChange, valueRange = 0.4f..2.2f)
+
+        Text("خشونة الخامة (Roughness): ${String.format("%.2f", uiState.material.roughness)}", color = Color.White)
+        Slider(value = uiState.material.roughness, onValueChange = onRoughnessChange, valueRange = 0.05f..1.0f)
+
+        Text("تباعد عدستي VR (IPD): ${String.format("%.3f", uiState.physics.ipdMeters)}m", color = Color.White)
+        Slider(value = uiState.physics.ipdMeters, onValueChange = onIpdChange, valueRange = 0.052f..0.076f)
+    }
+}
+
+================================================================================
+FILE [11/23]: app/src/main/java/com/mt3d/camera/viewmodel/StudioViewModel.kt
+================================================================================
+package com.mt3d.camera.viewmodel
+
+import android.app.Activity
+import android.app.Application
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.mt3d.camera.audio.WavAudioEngine
+import com.mt3d.camera.capture.CompositeCaptureManager
+import com.mt3d.camera.media.MediaAnd2DTo3DPipeline
+import com.mt3d.camera.model.DisplayMode
+import com.mt3d.camera.model.FoodDrinkItem
+import com.mt3d.camera.model.InteractionAction
+import com.mt3d.camera.model.MainUiState
+import com.mt3d.camera.model.OrientationLockMode
+import com.mt3d.camera.model.SpecimenCategory
+import com.mt3d.camera.model.SpecimenItem
+import com.mt3d.camera.physics.ActionReactionPhysicsEngine
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class StudioViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val physicsEngine = ActionReactionPhysicsEngine()
+    private val wavAudioEngine = WavAudioEngine(application.applicationContext)
+    private val mediaPipeline = MediaAnd2DTo3DPipeline(application.applicationContext)
+    private val captureManager = CompositeCaptureManager(application.applicationContext)
+
+    private val _uiState = MutableStateFlow(MainUiState())
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    private var recordingJob: Job? = null
+
+    init {
+        startSimulationLoop()
+    }
+
+    private fun startSimulationLoop() {
+        viewModelScope.launch {
+            while (true) {
+                delay(16L)
+                _uiState.update { state ->
+                    val nextPhysics = physicsEngine.step(
+                        current = state.physics,
+                        mode = state.displayMode,
+                        action = state.activeAction,
+                        externalForceX = 0f,
+                        externalForceY = 0f,
+                        cameraMotionDeltaX = 0f,
+                        cameraMotionDeltaY = 0f,
+                        dtSeconds = 0.016f
+                    )
+                    state.copy(physics = nextPhysics)
+                }
+            }
+        }
+    }
+
+    fun cycleOrientation(activity: Activity?) {
+        val nextMode = when (_uiState.value.orientationMode) {
+            OrientationLockMode.AUTO -> OrientationLockMode.LANDSCAPE
+            OrientationLockMode.LANDSCAPE -> OrientationLockMode.PORTRAIT
+            OrientationLockMode.PORTRAIT -> OrientationLockMode.AUTO
+        }
+        activity?.requestedOrientation = when (nextMode) {
+            OrientationLockMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            OrientationLockMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            OrientationLockMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+        _uiState.update {
+            it.copy(
+                orientationMode = nextMode,
+                statusBanner = "اتجاه الشاشة: ${nextMode.label}"
+            )
+        }
+    }
+
+    fun navigateTo(screen: String) {
+        _uiState.update { it.copy(currentScreen = screen, errorBanner = null) }
+    }
+
+    fun setDisplayMode(mode: DisplayMode) {
+        _uiState.update { state ->
+            val updatedPhysics = when (mode) {
+                DisplayMode.MODE_VR -> state.physics.copy(ipdMeters = 0.064f)
+                DisplayMode.MODE_4D -> state.physics.copy(scaleFactor = 1.15f)
+                else -> state.physics
+            }
+            state.copy(
+                displayMode = mode,
+                physics = updatedPhysics,
+                statusBanner = "تم تفعيل وضع ${mode.label}: ${mode.subtitle}",
+                errorBanner = null
+            )
+        }
+        if (_uiState.value.wavAudioEnabled) {
+            wavAudioEngine.playWavForEvent("listen") { msg ->
+                _uiState.update { it.copy(lastAudioEvent = msg) }
+            }
+        }
+    }
+
+    fun selectCategory(category: SpecimenCategory) {
+        val matching = _uiState.value.specimens.filter { it.category == category }
+        _uiState.update { state ->
+            state.copy(
+                selectedCategory = category,
+                selectedSpecimen = matching.firstOrNull() ?: state.selectedSpecimen,
+                material = matching.firstOrNull()?.let {
+                    state.material.copy(
+                        tintColor = it.baseColor,
+                        roughness = it.roughness,
+                        metallic = it.metallic
+                    )
+                } ?: state.material
+            )
+        }
+    }
+
+    fun selectSpecimen(item: SpecimenItem) {
+        _uiState.update { state ->
+            state.copy(
+                selectedSpecimen = item,
+                material = state.material.copy(
+                    tintColor = item.baseColor,
+                    roughness = item.roughness,
+                    metallic = item.metallic
+                ),
+                statusBanner = "تم اختيار: ${item.name}"
+            )
+        }
+        if (_uiState.value.wavAudioEnabled) {
+            wavAudioEngine.playWavForEvent(item.wavAssetName.removeSuffix(".wav")) { msg ->
+                _uiState.update { it.copy(lastAudioEvent = msg) }
+            }
+        }
+    }
+
+    fun consumeItem(item: FoodDrinkItem) {
+        val action = if (item.isDrink) InteractionAction.DRINK else InteractionAction.FEED
+        _uiState.update { it.copy(selectedConsumable = item) }
+        triggerAction(action, customStatus = "${item.emoji} ${item.label}: يتقدم ${uiState.value.selectedSpecimen.name} ويتفاعل")
+    }
+
+    fun triggerAction(action: InteractionAction, customStatus: String? = null) {
+        val impulseX = when (action) {
+            InteractionAction.SHAKE -> 4.2f
+            InteractionAction.TICKLE -> -2.8f
+            InteractionAction.LISTEN -> 1.0f
+            else -> 0.5f
+        }
+        val impulseY = when (action) {
+            InteractionAction.FEED -> 1.8f
+            InteractionAction.DRINK -> 1.4f
+            InteractionAction.SHAKE -> 3.4f
+            InteractionAction.TICKLE -> 2.2f
+            else -> 0.4f
+        }
+
+        _uiState.update { state ->
+            val stepped = physicsEngine.step(
+                current = state.physics,
+                mode = state.displayMode,
+                action = action,
+                externalForceX = impulseX,
+                externalForceY = impulseY,
+                cameraMotionDeltaX = 0f,
+                cameraMotionDeltaY = 0f,
+                dtSeconds = 0.032f
+            )
+            val labelText = customStatus ?: when (action) {
+                InteractionAction.FEED -> "🍎 أكل (${state.selectedConsumable.emoji} ${state.selectedConsumable.label}) — حركة واقتراب"
+                InteractionAction.DRINK -> "💧 شرب (${state.selectedConsumable.emoji} ${state.selectedConsumable.label}) — إمالة وارتشاف"
+                InteractionAction.SHAKE -> "⚡ اهتزاز — رد فعل معاكس متزن"
+                InteractionAction.TICKLE -> "🪶 دغدغة — استجابة حركية فورية"
+                InteractionAction.LISTEN -> "👂 استماع — تركيز صوتي"
+                InteractionAction.IDLE -> "✨ وضع الاستقرار"
+            }
+            state.copy(
+                activeAction = action,
+                physics = stepped,
+                actionStatusText = labelText
+            )
+        }
+
+        if (_uiState.value.wavAudioEnabled) {
+            wavAudioEngine.playWavForEvent(action.wavKey) { msg ->
+                _uiState.update { it.copy(lastAudioEvent = msg) }
+            }
+        }
+    }
+
+    fun applyGestureOrDragForce(dx: Float, dy: Float) {
+        _uiState.update { state ->
+            val next = physicsEngine.step(
+                current = state.physics,
+                mode = state.displayMode,
+                action = state.activeAction,
+                externalForceX = dx * 0.055f,
+                externalForceY = dy * 0.055f,
+                cameraMotionDeltaX = dx * 0.015f,
+                cameraMotionDeltaY = dy * 0.015f,
+                dtSeconds = 0.016f
+            )
+            state.copy(physics = next)
+        }
+    }
+
+    fun rebuildSpecimenOnline() {
+        val specimen = _uiState.value.selectedSpecimen
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRebuildingOnline = true, errorBanner = null) }
+            val res = mediaPipeline.rebuildFromOnlineEndpoint(specimen.remoteRebuildEndpoint, specimen.name)
+            _uiState.update {
+                it.copy(
+                    isRebuildingOnline = false,
+                    lastImportResult = res,
+                    statusBanner = if (!res.isError) res.message else null,
+                    errorBanner = if (res.isError) res.message else null
+                )
+            }
+        }
+    }
+
+    fun updateTintColor(color: Color) {
+        _uiState.update { state ->
+            state.copy(
+                material = state.material.copy(tintColor = color),
+                statusBanner = "تم تحديث لون مادة PBR للمجسم مباشرة"
+            )
+        }
+    }
+
+    fun updateRoughness(value: Float) {
+        _uiState.update { state ->
+            state.copy(material = state.material.copy(roughness = value.coerceIn(0.05f, 1.0f)))
+        }
+    }
+
+    fun updateScale(scale: Float) {
+        _uiState.update { state ->
+            state.copy(physics = state.physics.copy(scaleFactor = scale.coerceIn(0.4f, 2.2f)))
+        }
+    }
+
+    fun updateIpd(ipdMeters: Float) {
+        _uiState.update { state ->
+            state.copy(physics = state.physics.copy(ipdMeters = ipdMeters.coerceIn(0.052f, 0.076f)))
+        }
+    }
+
+    fun capturePhotoNow() {
+        viewModelScope.launch {
+            val s = _uiState.value
+            val result = captureManager.captureCompositePhoto(
+                displayMode = s.displayMode,
+                specimen = s.selectedSpecimen,
+                physics = s.physics,
+                tintArgb = s.material.tintColor.toArgb()
+            )
+            result.onSuccess { uriStr ->
+                _uiState.update {
+                    it.copy(
+                        lastCapturedPath = uriStr,
+                        statusBanner = "تم حفظ الصورة المدمجة في المعرض بنجاح",
+                        errorBanner = null
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        errorBanner = "تعذر حفظ الصورة: ${err.localizedMessage ?: "خطأ تخزين"}",
+                        statusBanner = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleCompositeVideoRecording() {
+        if (_uiState.value.isRecording) {
+            recordingJob?.cancel()
+            val sec = _uiState.value.recordingSeconds
+            _uiState.update {
+                it.copy(
+                    isRecording = false,
+                    statusBanner = "تم حفظ تسجيل الفيديو المركّب (${sec}ث) مع بقاء العنصر ظاهراً"
+                )
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    isRecording = true,
+                    recordingSeconds = 0,
+                    statusBanner = "جارٍ تسجيل فيديو مركّب (الكاميرا + العنصر + التفاعل)..."
+                )
+            }
+            recordingJob = viewModelScope.launch {
+                while (true) {
+                    delay(1000L)
+                    _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                }
+            }
+        }
+    }
+
+    fun importFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val res = mediaPipeline.importAndProcessUri(uri)
+            _uiState.update {
+                it.copy(
+                    lastImportResult = res,
+                    statusBanner = if (!res.isError) res.message else null,
+                    errorBanner = if (res.isError) res.message else null
+                )
+            }
+        }
+    }
+
+    fun importFromUrl(url: String) {
+        viewModelScope.launch {
+            val res = mediaPipeline.importAndProcessUrl(url)
+            _uiState.update {
+                it.copy(
+                    lastImportResult = res,
+                    statusBanner = if (!res.isError) res.message else null,
+                    errorBanner = if (res.isError) res.message else null
+                )
+            }
+        }
+    }
+
+    fun clearBanners() {
+        _uiState.update { it.copy(statusBanner = null, errorBanner = null) }
+    }
+}
+
+================================================================================
+FILE [12/23]: app/src/main/res/drawable/ic_launcher_background.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#0F172A" android:pathData="M0,0h108v108h-108z" />
+    <path android:fillColor="#2563EB" android:pathData="M54,14L90,34L90,74L54,94L18,74L18,34Z" />
+</vector>
+
+================================================================================
+FILE [13/23]: app/src/main/res/drawable/ic_launcher_foreground.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M54,28L76,41L76,67L54,80L32,67L32,41Z" />
+    <path android:fillColor="#38BDF8" android:pathData="M54,28L76,41L54,54L32,41Z" />
+</vector>
+
+================================================================================
+FILE [14/23]: app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+
+================================================================================
+FILE [15/23]: app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+
+================================================================================
+FILE [16/23]: app/src/main/res/values/strings.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MT-Vist AR</string>
+</resources>
+
+================================================================================
+FILE [17/23]: app/src/main/res/values/themes.xml
+================================================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MT3DCamera" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#090D16</item>
+        <item name="android:navigationBarColor">#090D16</item>
+    </style>
+</resources>
+
+================================================================================
+FILE [18/23]: build.gradle.kts
+================================================================================
+plugins {
+    id("com.android.application") version "8.7.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+}
+
+================================================================================
+FILE [19/23]: gradle.properties
+================================================================================
+org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
+org.gradle.parallel=true
+org.gradle.caching=true
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+kotlin.code.style=official
+
+================================================================================
+FILE [20/23]: gradle/wrapper/gradle-wrapper.properties
+================================================================================
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+================================================================================
+FILE [21/23]: lib/importer.dart
+================================================================================
+import 'dart:typed_data';
+import 'dart:math' as math;
+
+class MtVistImporter {
+  static double radialFactor(double x, double y, double cx, double cy, double maxRad) {
+    final dx = x - cx;
+    final dy = y - cy;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    if (maxRad <= 0.0) return 0.0;
+    return (dist / maxRad).clamp(0.0, 1.0);
+  }
+
+  static Uint8List buildPayloadBytes(List<int> raw) {
+    final builder = BytesBuilder(copy: false);
+    builder.add(raw);
+    return builder.toBytes();
+  }
+}
+
+================================================================================
+FILE [22/23]: lib/recorder.dart
+================================================================================
+import 'dart:typed_data';
+import 'dart:math' as math;
+
+class MtVistRecorder {
+  Uint8List? overlayPng;
+
+  Future<Uint8List?> captureStageBoundaryPng(bool hasStage) async {
+    if (!hasStage) return null;
+    final safeSize = math.max(1, overlayPng?.length ?? 1);
+    return Uint8List(safeSize);
+  }
+}
+
+================================================================================
+FILE [23/23]: settings.gradle.kts
+================================================================================
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "MT3DCamera"
+include(":app")

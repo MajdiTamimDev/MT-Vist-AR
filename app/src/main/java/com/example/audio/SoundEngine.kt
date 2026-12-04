@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
+import com.example.core.AppLogger
 import com.example.data.CatalogRepository
 import com.example.model.EntityAction
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,11 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
+/**
+ * Spatial 48 kHz / 16-bit PCM WAV sound engine.
+ * Supports user-supplied WAV overrides at files/imports/<entityId>_<action>.wav
+ * with synthesized 48kHz PCM WAV fallback cues.
+ */
 class SoundEngine(private val context: Context) {
     private val audioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_GAME)
@@ -47,30 +53,57 @@ class SoundEngine(private val context: Context) {
 
     suspend fun ensureAllEntitySoundsPreloaded() = withContext(Dispatchers.IO) {
         val wavDir = File(context.cacheDir, "mt_wavs_48k").apply { mkdirs() }
+        File(context.filesDir, "imports").mkdirs()
         for (entity in CatalogRepository.defaultEntities) {
             for (action in EntityAction.entries) {
                 val key = soundKey(entity.id, action)
-                val outFile = File(wavDir, "$key.wav")
-                if (!outFile.exists() || outFile.length() < 4096L) {
-                    val wavBytes = synthesizeEntityActionWav(entity.id, entity.mass, action)
-                    FileOutputStream(outFile).use { it.write(wavBytes) }
+                val customFile = resolveCustomImportWav(entity.id, action)
+                val targetFile = if (customFile != null) {
+                    customFile
+                } else {
+                    val outFile = File(wavDir, "$key.wav")
+                    if (!outFile.exists() || outFile.length() < 4096L) {
+                        val wavBytes = synthesizeEntityActionWav(entity.id, entity.mass, action)
+                        FileOutputStream(outFile).use { it.write(wavBytes) }
+                    }
+                    outFile
                 }
-                preloadWav(key, outFile)
+                preloadWav(key, targetFile)
             }
         }
+        AppLogger.info("SoundEngine", "Preloaded 48kHz audio cues (${soundIdByKey.size} streams)")
     }
 
     suspend fun ensureCustomEntitySounds(entityId: String, mass: Float) = withContext(Dispatchers.IO) {
         val wavDir = File(context.cacheDir, "mt_wavs_48k").apply { mkdirs() }
         for (action in EntityAction.entries) {
             val key = soundKey(entityId, action)
-            val outFile = File(wavDir, "$key.wav")
-            if (!outFile.exists()) {
-                val wavBytes = synthesizeEntityActionWav(entityId, mass, action)
-                FileOutputStream(outFile).use { it.write(wavBytes) }
+            val customFile = resolveCustomImportWav(entityId, action)
+            val targetFile = if (customFile != null) {
+                customFile
+            } else {
+                val outFile = File(wavDir, "$key.wav")
+                if (!outFile.exists()) {
+                    val wavBytes = synthesizeEntityActionWav(entityId, mass, action)
+                    FileOutputStream(outFile).use { it.write(wavBytes) }
+                }
+                outFile
             }
-            preloadWav(key, outFile)
+            preloadWav(key, targetFile)
         }
+    }
+
+    private fun resolveCustomImportWav(entityId: String, action: EntityAction): File? {
+        val importsDir = File(context.filesDir, "imports")
+        if (!importsDir.isDirectory) return null
+        val candidates = listOf(
+            "${entityId}_${action.suffix}.wav",
+            "${entityId}_${action.name.lowercase()}.wav",
+            "${entityId}_${action.suffix.replaceFirstChar { it.uppercase() }}.wav"
+        )
+        return candidates
+            .map { File(importsDir, it) }
+            .firstOrNull { it.isFile && it.length() > 44L }
     }
 
     @Synchronized
@@ -85,9 +118,26 @@ class SoundEngine(private val context: Context) {
         }
     }
 
-    fun playEntitySound(entityId: String, action: EntityAction, soundEnabled: Boolean): Boolean {
+    /**
+     * Plays sound with optional stereo balance (-1f left .. +1f right) for spatial AR/VR cues.
+     */
+    fun playEntitySound(
+        entityId: String,
+        action: EntityAction,
+        soundEnabled: Boolean,
+        stereoPan: Float = 0f
+    ): Boolean {
         if (!soundEnabled) return false
         val key = soundKey(entityId, action)
+        val pan = stereoPan.coerceIn(-1f, 1f)
+        val leftVol = if (pan > 0f) (1f - pan * 0.65f) else 0.95f
+        val rightVol = if (pan < 0f) (1f + pan * 0.65f) else 0.95f
+
+        val customOverride = resolveCustomImportWav(entityId, action)
+        if (customOverride != null) {
+            return playMediaPlayerFallback(customOverride, leftVol, rightVol)
+        }
+
         val sid: Int?
         val ready: Boolean
         val fallbackFile: File?
@@ -98,37 +148,31 @@ class SoundEngine(private val context: Context) {
         }
 
         if (sid != null && ready) {
-            val streamId = soundPool.play(sid, 0.95f, 0.95f, 1, 0, 1.0f)
+            val streamId = soundPool.play(sid, leftVol, rightVol, 1, 0, 1.0f)
             if (streamId != 0) {
                 return true
             }
         }
 
-        // Only play MediaPlayer fallback if SoundPool is not ready or failed
         if (fallbackFile != null && fallbackFile.exists()) {
-            return playMediaPlayerFallback(fallbackFile)
+            return playMediaPlayerFallback(fallbackFile, leftVol, rightVol)
         }
         return false
     }
 
-    private fun playMediaPlayerFallback(file: File): Boolean {
+    private fun playMediaPlayerFallback(file: File, leftVol: Float, rightVol: Float): Boolean {
         return try {
             val mp = MediaPlayer().apply {
                 setAudioAttributes(audioAttributes)
                 setDataSource(file.absolutePath)
+                setVolume(leftVol, rightVol)
                 setOnCompletionListener { player ->
                     synchronized(lock) { activeFallbackPlayers.remove(player) }
-                    try {
-                        player.release()
-                    } catch (_: Exception) {
-                    }
+                    runCatching { player.release() }
                 }
                 setOnErrorListener { player, _, _ ->
                     synchronized(lock) { activeFallbackPlayers.remove(player) }
-                    try {
-                        player.release()
-                    } catch (_: Exception) {
-                    }
+                    runCatching { player.release() }
                     true
                 }
                 prepare()
@@ -145,10 +189,7 @@ class SoundEngine(private val context: Context) {
         soundPool.release()
         synchronized(lock) {
             activeFallbackPlayers.forEach { player ->
-                try {
-                    player.release()
-                } catch (_: Exception) {
-                }
+                runCatching { player.release() }
             }
             activeFallbackPlayers.clear()
         }

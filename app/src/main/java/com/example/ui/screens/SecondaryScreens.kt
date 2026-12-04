@@ -48,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -64,9 +63,8 @@ import com.example.model.CatalogEntity
 import com.example.model.GalleryMediaItem
 import com.example.model.OrientationPref
 import com.example.model.RenderQuality
+import com.example.ui.components.EntityIconMapper
 import com.example.ui.components.NeonTopBanner
-import com.example.ui.theme.CardSurface
-import com.example.ui.theme.CardSurfaceElevated
 import com.example.ui.theme.CoralDanger
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.DeepSpaceBg
@@ -74,8 +72,6 @@ import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.PurpleNeon
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun SettingsScreen(
@@ -83,6 +79,7 @@ fun SettingsScreen(
     strings: LocalizedStrings,
     onBackHome: () -> Unit,
     onSetOrientation: (OrientationPref) -> Unit,
+    onSetTheme: (Boolean) -> Unit,
     onSetSound: (Boolean) -> Unit,
     onSetVibration: (Boolean) -> Unit,
     onSetLanguage: (AppLanguage) -> Unit,
@@ -94,7 +91,7 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSpaceBg)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -111,6 +108,25 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
+            item {
+                SettingSectionCard(title = strings.themeLabel) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        SelectablePill(
+                            label = strings.darkMode,
+                            selected = settings.darkTheme,
+                            modifier = Modifier.weight(1f).testTag("theme_dark_pill"),
+                            onClick = { onSetTheme(true) }
+                        )
+                        SelectablePill(
+                            label = strings.lightMode,
+                            selected = !settings.darkTheme,
+                            modifier = Modifier.weight(1f).testTag("theme_light_pill"),
+                            onClick = { onSetTheme(false) }
+                        )
+                    }
+                }
+            }
+
             item {
                 SettingSectionCard(title = strings.orientationLabel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -171,7 +187,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(strings.soundAudioLabel, color = TextPrimary)
+                        Text(strings.soundAudioLabel, color = MaterialTheme.colorScheme.onSurface)
                         Switch(
                             checked = settings.soundEnabled,
                             onCheckedChange = onSetSound,
@@ -188,7 +204,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(strings.vibrationLabel, color = TextPrimary)
+                        Text(strings.vibrationLabel, color = MaterialTheme.colorScheme.onSurface)
                         Switch(
                             checked = settings.vibrationEnabled,
                             onCheckedChange = onSetVibration,
@@ -218,13 +234,13 @@ fun SettingsScreen(
 @Composable
 private fun SettingSectionCard(title: String, content: @Composable () -> Unit) {
     Surface(
-        color = CardSurface,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = CyanNeon)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
             content()
         }
     }
@@ -238,15 +254,15 @@ private fun SelectablePill(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) ElectricBlue else CardSurfaceElevated,
+        color = if (selected) ElectricBlue else MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) CyanNeon else Color.White.copy(alpha = 0.12f)),
+        border = BorderStroke(1.dp, if (selected) CyanNeon else Color.Gray.copy(alpha = 0.25f)),
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = TextPrimary,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
         )
@@ -265,7 +281,7 @@ fun GalleryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSpaceBg)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -277,7 +293,7 @@ fun GalleryScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Collections, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(56.dp))
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(strings.emptyGallery, color = TextSecondary, textAlign = TextAlign.Center)
+                    Text(strings.emptyGallery, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
         } else {
@@ -289,13 +305,13 @@ fun GalleryScreen(
             ) {
                 items(items, key = { it.id }) { media ->
                     Surface(
-                        color = CardSurface,
+                        color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .height(150.dp)
                             .clickable {
-                                try {
+                                runCatching {
                                     val intent = Intent(Intent.ACTION_VIEW).apply {
                                         setDataAndType(
                                             Uri.parse(media.uriString),
@@ -304,7 +320,6 @@ fun GalleryScreen(
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
                                     context.startActivity(intent)
-                                } catch (_: Exception) {
                                 }
                             }
                     ) {
@@ -328,7 +343,7 @@ fun GalleryScreen(
                             Text(
                                 text = media.displayName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextPrimary,
+                                color = Color.White,
                                 maxLines = 1,
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
@@ -359,7 +374,7 @@ fun FavoritesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSpaceBg)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -371,7 +386,7 @@ fun FavoritesScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Favorite, contentDescription = null, tint = CoralDanger, modifier = Modifier.size(56.dp))
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(strings.emptyFavorites, color = TextSecondary, textAlign = TextAlign.Center)
+                    Text(strings.emptyFavorites, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
         } else {
@@ -381,7 +396,7 @@ fun FavoritesScreen(
             ) {
                 items(favEntities, key = { it.id }) { entity ->
                     Surface(
-                        color = CardSurface,
+                        color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.45f)),
                         modifier = Modifier
@@ -392,11 +407,16 @@ fun FavoritesScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(entity.emoji, style = MaterialTheme.typography.displaySmall)
+                            Icon(
+                                imageVector = EntityIconMapper.iconForKey(entity.iconKey),
+                                contentDescription = entity.localizedName(language),
+                                tint = CyanNeon,
+                                modifier = Modifier.size(34.dp)
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(entity.localizedName(language), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text(entity.localizedFact(language), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                Text(entity.localizedName(language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(entity.localizedFact(language), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -428,7 +448,7 @@ fun GamesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSpaceBg)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -441,7 +461,7 @@ fun GamesScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         Surface(
-            color = CardSurface,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.2.dp, PurpleNeon.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
@@ -450,12 +470,12 @@ fun GamesScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.SportsEsports, contentDescription = null, tint = GoldAccent)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.gamesSubtitle, style = MaterialTheme.typography.labelLarge, color = CyanNeon)
+                    Text(strings.gamesSubtitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                 }
                 Text(
                     text = target.localizedFact(language),
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
@@ -465,7 +485,7 @@ fun GamesScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
             options.forEach { opt ->
                 Surface(
-                    color = CardSurfaceElevated,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.45f)),
                     modifier = Modifier
@@ -480,9 +500,14 @@ fun GamesScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(opt.emoji, style = MaterialTheme.typography.headlineSmall)
+                        Icon(
+                            imageVector = EntityIconMapper.iconForKey(opt.iconKey),
+                            contentDescription = opt.localizedName(language),
+                            tint = CyanNeon,
+                            modifier = Modifier.size(26.dp)
+                        )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(opt.localizedName(language), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(opt.localizedName(language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -500,7 +525,7 @@ fun GamesScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("${target.emoji} ${strings.mode3d}")
+                        Text("${target.localizedName(language)} - ${strings.mode3d}")
                     }
                     Button(
                         onClick = {
@@ -527,7 +552,7 @@ fun HelpScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSpaceBg)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -547,14 +572,14 @@ fun HelpScreen(
 @Composable
 private fun HelpCard(title: String, body: String, accent: Color) {
     Surface(
-        color = CardSurface,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = accent, fontWeight = FontWeight.Bold)
-            Text(body, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

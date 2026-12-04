@@ -1,0 +1,5 @@
+Build verification note:
+- XML resource files were parsed successfully in this environment.
+- The source tree was reconstructed and static file checks completed.
+- A Gradle/Android SDK installation and Gradle wrapper JAR were not present in the supplied archive or execution environment, so an APK build was not run here.
+- Use the included GitHub Actions workflow to perform the first Gradle compilation and collect any dependency/API errors in a reproducible environment.
