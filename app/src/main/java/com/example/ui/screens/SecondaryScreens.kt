@@ -65,6 +65,7 @@ import com.example.model.OrientationPref
 import com.example.model.RenderQuality
 import com.example.ui.components.EntityIconMapper
 import com.example.ui.components.NeonTopBanner
+import com.example.ui.components.PhotoAssetThumb
 import com.example.ui.theme.CoralDanger
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.DeepSpaceBg
@@ -404,14 +405,16 @@ fun FavoritesScreen(
                             .clickable { onOpenEntity(entity) }
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = EntityIconMapper.iconForKey(entity.iconKey),
+                            PhotoAssetThumb(
+                                photoAssetPath = entity.photoAssetPath,
+                                fallbackIconKey = entity.iconKey,
                                 contentDescription = entity.localizedName(language),
-                                tint = CyanNeon,
-                                modifier = Modifier.size(34.dp)
+                                size = 54.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                borderColor = CyanNeon
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -497,14 +500,16 @@ fun GamesScreen(
                         }
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = EntityIconMapper.iconForKey(opt.iconKey),
+                        PhotoAssetThumb(
+                            photoAssetPath = opt.photoAssetPath,
+                            fallbackIconKey = opt.iconKey,
                             contentDescription = opt.localizedName(language),
-                            tint = CyanNeon,
-                            modifier = Modifier.size(26.dp)
+                            size = 42.dp,
+                            shape = RoundedCornerShape(10.dp),
+                            borderColor = CyanNeon
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(opt.localizedName(language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)

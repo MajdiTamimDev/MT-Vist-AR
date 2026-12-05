@@ -115,6 +115,7 @@ import com.example.model.OrientationPref
 import com.example.model.ViewMode
 import com.example.model.VrConfig
 import com.example.ui.components.EntityIconMapper
+import com.example.ui.components.PhotoAssetThumb
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CardSurfaceElevated
@@ -453,19 +454,21 @@ fun ViewportScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = EntityIconMapper.iconForKey(selectedEntity.iconKey),
-                            contentDescription = null,
-                            tint = CyanNeon,
-                            modifier = Modifier.size(18.dp)
+                        PhotoAssetThumb(
+                            photoAssetPath = selectedEntity.photoAssetPath,
+                            fallbackIconKey = selectedEntity.iconKey,
+                            contentDescription = selectedEntity.localizedName(language),
+                            size = 24.dp,
+                            borderColor = CyanNeon
                         )
                         Text(selectedEntity.localizedName(language), style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1)
                         Text("${strings.massLabel}: ${selectedEntity.mass}kg", style = MaterialTheme.typography.labelSmall, color = CyanNeon)
-                        Icon(
-                            imageVector = EntityIconMapper.iconForKey(selectedItem.iconKey),
-                            contentDescription = null,
-                            tint = GoldAccent,
-                            modifier = Modifier.size(16.dp)
+                        PhotoAssetThumb(
+                            photoAssetPath = selectedItem.photoAssetPath,
+                            fallbackIconKey = selectedItem.iconKey,
+                            contentDescription = selectedItem.localizedName(language),
+                            size = 20.dp,
+                            borderColor = GoldAccent
                         )
                         Text(selectedItem.localizedName(language), style = MaterialTheme.typography.labelSmall, color = GoldAccent)
                         if (activeReactionBadge != null) {
@@ -484,15 +487,16 @@ fun ViewportScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
-                            Icon(
-                                imageVector = EntityIconMapper.iconForKey(ent.iconKey),
-                                contentDescription = null,
-                                tint = if (active) GoldAccent else CyanNeon,
-                                modifier = Modifier.size(15.dp)
+                            PhotoAssetThumb(
+                                photoAssetPath = ent.photoAssetPath,
+                                fallbackIconKey = ent.iconKey,
+                                contentDescription = ent.localizedName(language),
+                                size = 24.dp,
+                                borderColor = if (active) GoldAccent else CyanNeon
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = ent.localizedName(language),
                                 style = MaterialTheme.typography.labelSmall,
@@ -638,14 +642,15 @@ fun ViewportScreen(
                                     border = BorderStroke(1.dp, if (active) GoldAccent else CyanNeon.copy(alpha = 0.25f)),
                                     modifier = Modifier.clickable { onSelectInteractiveItem(item) }.testTag("item_chip_${item.id}")
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                        Icon(
-                                            imageVector = EntityIconMapper.iconForKey(item.iconKey),
-                                            contentDescription = null,
-                                            tint = if (active) GoldAccent else CyanNeon,
-                                            modifier = Modifier.size(16.dp)
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                        PhotoAssetThumb(
+                                            photoAssetPath = item.photoAssetPath,
+                                            fallbackIconKey = item.iconKey,
+                                            contentDescription = item.localizedName(language),
+                                            size = 24.dp,
+                                            borderColor = if (active) GoldAccent else CyanNeon
                                         )
-                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Text(item.localizedName(language), style = MaterialTheme.typography.labelSmall, color = TextPrimary)
                                     }
                                 }

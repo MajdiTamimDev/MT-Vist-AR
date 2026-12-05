@@ -8,20 +8,20 @@ import com.example.model.InteractiveItemGroup
 object CatalogRepository {
     val interactiveItems: List<InteractiveItem> = listOf(
         // Food
-        InteractiveItem("apple", "food_fruit", InteractiveItemGroup.FOOD, "تفاحة", "Apple", "Pomme", "#EF4444"),
-        InteractiveItem("carrot", "food_carrot", InteractiveItemGroup.FOOD, "جزرة", "Carrot", "Carotte", "#F97316"),
-        InteractiveItem("fish", "food_fish", InteractiveItemGroup.FOOD, "سمكة", "Fish", "Poisson", "#38BDF8"),
-        InteractiveItem("strawberry", "food_berry", InteractiveItemGroup.FOOD, "فراولة", "Strawberry", "Fraise", "#EC4899"),
-        InteractiveItem("wheat", "food_grain", InteractiveItemGroup.FOOD, "قمح", "Wheat", "Blé", "#FBBF24"),
-        InteractiveItem("flower", "food_flora", InteractiveItemGroup.FOOD, "زهرة", "Flower", "Fleur", "#F472B6"),
-        InteractiveItem("energy", "food_energy", InteractiveItemGroup.FOOD, "طاقة", "Energy", "Énergie", "#FACC15"),
+        InteractiveItem("apple", "food_fruit", InteractiveItemGroup.FOOD, "تفاحة", "Apple", "Pomme", "#EF4444", "photos/item_apple.jpg"),
+        InteractiveItem("carrot", "food_carrot", InteractiveItemGroup.FOOD, "جزرة", "Carrot", "Carotte", "#F97316", "photos/item_carrot.jpg"),
+        InteractiveItem("fish", "food_fish", InteractiveItemGroup.FOOD, "سمكة", "Fish", "Poisson", "#38BDF8", "photos/item_fish.jpg"),
+        InteractiveItem("strawberry", "food_berry", InteractiveItemGroup.FOOD, "فراولة", "Strawberry", "Fraise", "#EC4899", "photos/item_strawberry.jpg"),
+        InteractiveItem("wheat", "food_grain", InteractiveItemGroup.FOOD, "قمح", "Wheat", "Blé", "#FBBF24", "photos/item_wheat.jpg"),
+        InteractiveItem("flower", "food_flora", InteractiveItemGroup.FOOD, "زهرة", "Flower", "Fleur", "#F472B6", "photos/item_flower.jpg"),
+        InteractiveItem("energy", "food_energy", InteractiveItemGroup.FOOD, "طاقة", "Energy", "Énergie", "#FACC15", "photos/item_energy.jpg"),
         // Drink
-        InteractiveItem("water", "drink_water", InteractiveItemGroup.DRINK, "ماء", "Water", "Eau", "#0EA5E9"),
-        InteractiveItem("juice", "drink_juice", InteractiveItemGroup.DRINK, "عصير", "Juice", "Jus", "#F59E0B"),
+        InteractiveItem("water", "drink_water", InteractiveItemGroup.DRINK, "ماء", "Water", "Eau", "#0EA5E9", "photos/item_water.jpg"),
+        InteractiveItem("juice", "drink_juice", InteractiveItemGroup.DRINK, "عصير", "Juice", "Jus", "#F59E0B", "photos/item_juice.jpg"),
         // Items
-        InteractiveItem("lantern", "item_lantern", InteractiveItemGroup.ITEMS, "فانوس", "Lantern", "Lanterne", "#F59E0B"),
-        InteractiveItem("compass", "item_compass", InteractiveItemGroup.ITEMS, "بوصلة", "Compass", "Boussole", "#38BDF8"),
-        InteractiveItem("plant", "item_plant", InteractiveItemGroup.ITEMS, "نبتة", "Plant", "Plante", "#10B981")
+        InteractiveItem("lantern", "item_lantern", InteractiveItemGroup.ITEMS, "فانوس", "Lantern", "Lanterne", "#F59E0B", "photos/item_lantern.jpg"),
+        InteractiveItem("compass", "item_compass", InteractiveItemGroup.ITEMS, "بوصلة", "Compass", "Boussole", "#38BDF8", "photos/item_compass.jpg"),
+        InteractiveItem("plant", "item_plant", InteractiveItemGroup.ITEMS, "نبتة", "Plant", "Plante", "#10B981", "photos/item_plant.jpg")
     )
 
     val defaultEntities: List<CatalogEntity> = listOf(
@@ -38,7 +38,8 @@ object CatalogRepository {
             mass = 1.15f,
             modelType = "panda",
             primaryColorHex = "#F8FAFC",
-            accentColorHex = "#1E293B"
+            accentColorHex = "#1E293B",
+            photoAssetPath = "photos/entity_panda.jpg"
         ),
         CatalogEntity(
             id = "lion",
@@ -53,7 +54,8 @@ object CatalogRepository {
             mass = 1.45f,
             modelType = "lion",
             primaryColorHex = "#F59E0B",
-            accentColorHex = "#92400E"
+            accentColorHex = "#92400E",
+            photoAssetPath = "photos/entity_lion.jpg"
         ),
         CatalogEntity(
             id = "dolphin",
@@ -68,7 +70,8 @@ object CatalogRepository {
             mass = 0.95f,
             modelType = "dolphin",
             primaryColorHex = "#38BDF8",
-            accentColorHex = "#0284C7"
+            accentColorHex = "#0284C7",
+            photoAssetPath = "photos/entity_dolphin.jpg"
         ),
         CatalogEntity(
             id = "trex",
@@ -83,7 +86,8 @@ object CatalogRepository {
             mass = 2.4f,
             modelType = "trex",
             primaryColorHex = "#10B981",
-            accentColorHex = "#065F46"
+            accentColorHex = "#065F46",
+            photoAssetPath = "photos/entity_trex.jpg"
         ),
         CatalogEntity(
             id = "triceratops",
@@ -98,7 +102,8 @@ object CatalogRepository {
             mass = 2.2f,
             modelType = "triceratops",
             primaryColorHex = "#4F8CFF",
-            accentColorHex = "#1D4ED8"
+            accentColorHex = "#1D4ED8",
+            photoAssetPath = "photos/entity_triceratops.jpg"
         ),
         CatalogEntity(
             id = "lantern_obj",
@@ -113,7 +118,8 @@ object CatalogRepository {
             mass = 0.8f,
             modelType = "lantern",
             primaryColorHex = "#FBBF24",
-            accentColorHex = "#EA580C"
+            accentColorHex = "#EA580C",
+            photoAssetPath = "photos/entity_lantern_obj.jpg"
         ),
         CatalogEntity(
             id = "compass_obj",
@@ -128,7 +134,8 @@ object CatalogRepository {
             mass = 0.75f,
             modelType = "compass",
             primaryColorHex = "#FBBF24",
-            accentColorHex = "#38BDF8"
+            accentColorHex = "#38BDF8",
+            photoAssetPath = "photos/entity_compass_obj.jpg"
         ),
         CatalogEntity(
             id = "sportscar",
@@ -143,7 +150,8 @@ object CatalogRepository {
             mass = 1.85f,
             modelType = "sportscar",
             primaryColorHex = "#2563EB",
-            accentColorHex = "#38BDF8"
+            accentColorHex = "#38BDF8",
+            photoAssetPath = "photos/entity_sportscar.jpg"
         ),
         CatalogEntity(
             id = "rover",
@@ -158,7 +166,8 @@ object CatalogRepository {
             mass = 1.6f,
             modelType = "rover",
             primaryColorHex = "#F59E0B",
-            accentColorHex = "#38BDF8"
+            accentColorHex = "#38BDF8",
+            photoAssetPath = "photos/entity_rover.jpg"
         ),
         CatalogEntity(
             id = "earth",
@@ -173,7 +182,8 @@ object CatalogRepository {
             mass = 2.6f,
             modelType = "earth",
             primaryColorHex = "#2563EB",
-            accentColorHex = "#10B981"
+            accentColorHex = "#10B981",
+            photoAssetPath = "photos/entity_earth.jpg"
         ),
         CatalogEntity(
             id = "saturn",
@@ -188,7 +198,8 @@ object CatalogRepository {
             mass = 2.5f,
             modelType = "saturn",
             primaryColorHex = "#FBBF24",
-            accentColorHex = "#9333EA"
+            accentColorHex = "#9333EA",
+            photoAssetPath = "photos/entity_saturn.jpg"
         ),
         CatalogEntity(
             id = "rocket",
@@ -203,7 +214,8 @@ object CatalogRepository {
             mass = 1.9f,
             modelType = "rocket",
             primaryColorHex = "#F8FAFC",
-            accentColorHex = "#EF4444"
+            accentColorHex = "#EF4444",
+            photoAssetPath = "photos/entity_rocket.jpg"
         ),
         CatalogEntity(
             id = "robot",
@@ -218,7 +230,8 @@ object CatalogRepository {
             mass = 1.3f,
             modelType = "robot",
             primaryColorHex = "#38BDF8",
-            accentColorHex = "#9333EA"
+            accentColorHex = "#9333EA",
+            photoAssetPath = "photos/entity_robot.jpg"
         ),
         CatalogEntity(
             id = "pyramid",
@@ -233,7 +246,8 @@ object CatalogRepository {
             mass = 2.1f,
             modelType = "pyramid",
             primaryColorHex = "#FBBF24",
-            accentColorHex = "#F59E0B"
+            accentColorHex = "#F59E0B",
+            photoAssetPath = "photos/entity_pyramid.jpg"
         )
     )
 }

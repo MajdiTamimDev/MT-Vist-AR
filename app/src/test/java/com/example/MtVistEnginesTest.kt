@@ -31,6 +31,13 @@ class MtVistEnginesTest {
         for (cat in CategoryId.entries) {
             assertTrue("Missing entity for $cat", CatalogRepository.defaultEntities.any { it.category == cat })
         }
+        for (entity in CatalogRepository.defaultEntities) {
+            assertEquals("photoreal", entity.source)
+            assertFalse("Missing photoAssetPath for ${entity.id}", entity.photoAssetPath.isNullOrBlank())
+        }
+        for (item in CatalogRepository.interactiveItems) {
+            assertFalse("Missing photoAssetPath for ${item.id}", item.photoAssetPath.isNullOrBlank())
+        }
 
         for (lang in AppLanguage.entries) {
             val strings = AppStrings.get(lang)

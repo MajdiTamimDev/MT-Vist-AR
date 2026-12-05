@@ -74,7 +74,8 @@ data class InteractiveItem(
     val nameAr: String,
     val nameEn: String,
     val nameFr: String,
-    val colorHex: String
+    val colorHex: String,
+    val photoAssetPath: String? = null
 ) {
     fun localizedName(lang: AppLanguage): String = when (lang) {
         AppLanguage.AR -> nameAr
@@ -97,7 +98,8 @@ data class CatalogEntity(
     val modelType: String,
     val primaryColorHex: String,
     val accentColorHex: String,
-    val source: String = "procedural",
+    val source: String = "photoreal",
+    val photoAssetPath: String? = null,
     val remoteUrl: String? = null,
     val localDataUri: String? = null,
     val inspectionSummary: String? = null

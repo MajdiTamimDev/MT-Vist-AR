@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.AccountBalance
@@ -27,8 +33,21 @@ import androidx.compose.material.icons.filled.Toys
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.model.CategoryId
+import com.example.ui.theme.CardSurfaceElevated
+import com.example.ui.theme.CyanNeon
 
 object EntityIconMapper {
     fun iconForKey(iconKey: String): ImageVector = when (iconKey) {
@@ -69,3 +88,40 @@ object EntityIconMapper {
         CategoryId.MORE -> Icons.Default.SmartToy
     }
 }
+
+@Composable
+fun PhotoAssetThumb(
+    photoAssetPath: String?,
+    fallbackIconKey: String,
+    contentDescription: String,
+    size: Dp = 28.dp,
+    borderColor: Color = CyanNeon,
+    shape: Shape = CircleShape,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(CardSurfaceElevated)
+            .border(1.dp, borderColor.copy(alpha = 0.7f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!photoAssetPath.isNullOrBlank()) {
+            AsyncImage(
+                model = "file:///android_asset/$photoAssetPath",
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                imageVector = EntityIconMapper.iconForKey(fallbackIconKey),
+                contentDescription = contentDescription,
+                tint = borderColor,
+                modifier = Modifier.size(size * 0.64f)
+            )
+        }
+    }
+}
+

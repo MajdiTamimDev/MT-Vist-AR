@@ -543,9 +543,10 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         val safeLabel = JSONObject.quote(item.localizedName(AppLanguage.EN))
         val safeColor = JSONObject.quote(item.colorHex)
         val safeId = JSONObject.quote(item.id)
+        val safePhoto = JSONObject.quote(item.photoAssetPath ?: "")
         webView?.post {
             webView?.evaluateJavascript(
-                "window.mtTriggerAction('${action.suffix}', $safeId, $safeLabel, $safeColor);",
+                "window.mtTriggerAction('${action.suffix}', $safeId, $safeLabel, $safeColor, $safePhoto);",
                 null
             )
         }
@@ -621,6 +622,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
             put("mass", entity.mass.toDouble())
             put("primaryColor", entity.primaryColorHex)
             put("accentColor", entity.accentColorHex)
+            put("photoAssetPath", entity.photoAssetPath ?: JSONObject.NULL)
             put("remoteUrl", entity.remoteUrl ?: JSONObject.NULL)
             put("localDataUri", entity.localDataUri ?: JSONObject.NULL)
             put("fileExt", ext)
