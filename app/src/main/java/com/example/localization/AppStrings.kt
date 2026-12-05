@@ -128,7 +128,24 @@ data class LocalizedStrings(
     val roughnessLabel: String,
     val metallicLabel: String,
     val timelinePlay: String,
-    val timelinePause: String
+    val timelinePause: String,
+    val modesTab: String,
+    val interactTab: String,
+    val captureTab: String,
+    val libraryTab: String,
+    val tabInteractionItems: String,
+    val tabImport2d3d: String,
+    val capturePhotoLabel: String,
+    val categoriesTab: String,
+    val galleryTab: String,
+    val favoritesTab: String,
+    val focusHideControls: String,
+    val focusShowControls: String,
+    val settingsDisplayGroup: String,
+    val settingsAudioGroup: String,
+    val settingsSystemGroup: String,
+    val closeLabel: String,
+    val allEntitiesLabel: String
 ) {
     fun categoryTitle(category: CategoryId): String = when (category) {
         CategoryId.ANIMALS -> catAnimals
@@ -266,7 +283,24 @@ object AppStrings {
         roughnessLabel = "الخشونة",
         metallicLabel = "المعدنية",
         timelinePlay = "تشغيل 4D",
-        timelinePause = "إيقاف 4D"
+        timelinePause = "إيقاف 4D",
+        modesTab = "الأوضاع",
+        interactTab = "التفاعل",
+        captureTab = "التقاط",
+        libraryTab = "المكتبة",
+        tabInteractionItems = "التفاعل والعناصر",
+        tabImport2d3d = "استيراد و 2D→3D",
+        capturePhotoLabel = "التقاط صورة مدمجة",
+        categoriesTab = "الفئات",
+        galleryTab = "المعرض",
+        favoritesTab = "المفضلة",
+        focusHideControls = "وضع التركيز",
+        focusShowControls = "إظهار الأشرطة",
+        settingsDisplayGroup = "العرض والاتجاه و VR",
+        settingsAudioGroup = "الصوت والتفاعل",
+        settingsSystemGroup = "اللغة والنظام",
+        closeLabel = "إغلاق",
+        allEntitiesLabel = "الكل"
     )
 
     private val en = LocalizedStrings(
@@ -394,7 +428,24 @@ object AppStrings {
         roughnessLabel = "Roughness",
         metallicLabel = "Metallic",
         timelinePlay = "Play 4D",
-        timelinePause = "Pause 4D"
+        timelinePause = "Pause 4D",
+        modesTab = "Modes",
+        interactTab = "Interact",
+        captureTab = "Capture",
+        libraryTab = "Library",
+        tabInteractionItems = "Interact & Items",
+        tabImport2d3d = "Import & 2D→3D",
+        capturePhotoLabel = "Composite Photo",
+        categoriesTab = "Categories",
+        galleryTab = "Gallery",
+        favoritesTab = "Favorites",
+        focusHideControls = "Focus Mode",
+        focusShowControls = "Show Controls",
+        settingsDisplayGroup = "Display, Orientation & VR",
+        settingsAudioGroup = "Sound & Interaction",
+        settingsSystemGroup = "Language & System",
+        closeLabel = "Close",
+        allEntitiesLabel = "All"
     )
 
     private val fr = LocalizedStrings(
@@ -522,7 +573,24 @@ object AppStrings {
         roughnessLabel = "Rugosité",
         metallicLabel = "Métallique",
         timelinePlay = "Lire 4D",
-        timelinePause = "Pause 4D"
+        timelinePause = "Pause 4D",
+        modesTab = "Modes",
+        interactTab = "Interagir",
+        captureTab = "Capturer",
+        libraryTab = "Bibliothèque",
+        tabInteractionItems = "Actions & Objets",
+        tabImport2d3d = "Import & 2D→3D",
+        capturePhotoLabel = "Photo Composite",
+        categoriesTab = "Catégories",
+        galleryTab = "Galerie",
+        favoritesTab = "Favoris",
+        focusHideControls = "Mode Focus",
+        focusShowControls = "Afficher",
+        settingsDisplayGroup = "Affichage, Orientation & VR",
+        settingsAudioGroup = "Son & Interaction",
+        settingsSystemGroup = "Langue & Système",
+        closeLabel = "Fermer",
+        allEntitiesLabel = "Tout"
     )
 
     fun get(lang: AppLanguage): LocalizedStrings = when (lang) {

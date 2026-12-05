@@ -39,14 +39,17 @@ jobs:
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
           fi
 
-      - name: Run Unit Tests & Lint
+      - name: Run Unit Tests
         run: gradle :app:testDebugUnitTest
 
-      - name: Build Debug & Release APK
-        run: gradle :app:assembleDebug :app:assembleRelease
+      - name: Build Unified Release APK
+        run: |
+          gradle :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/MT-Vist-AR-Unified.apk
 
-      - name: Upload APK Artifacts
+      - name: Upload Unified APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mt-vist-ar-apks
-          path: app/build/outputs/apk/**/*.apk
+          name: MT-Vist-AR-Unified
+          path: dist/MT-Vist-AR-Unified.apk

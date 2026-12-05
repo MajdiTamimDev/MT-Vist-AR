@@ -332,11 +332,8 @@
     if (bestObj) {
       const worldPos = new THREE.Vector3();
       bestObj.getWorldPosition(worldPos);
-      // Offset slightly forward along +Z in entity space for mouth entrance
-      if (!preferredRegex.test(bestObj.name)) {
-        worldPos.z += 0.28;
-        worldPos.y -= 0.04;
-      }
+      worldPos.z += 0.24;
+      worldPos.y += 0.10;
       return worldPos;
     }
     const box = new THREE.Box3().setFromObject(entityRoot);
@@ -1076,7 +1073,17 @@
   };
 
   window.mtSetViewMode = function (mode) {
+    const prevMode = _viewMode;
     _viewMode = mode || '3d';
+    if (_viewMode === 'vr' && prevMode !== 'vr') {
+      camera.position.set(0, 1.35, 6.2);
+      controls.target.set(0, 0.85, 0);
+      controls.update();
+    } else if (_viewMode !== 'vr' && prevMode === 'vr') {
+      camera.position.set(0, 1.45, 4.3);
+      controls.target.set(0, 0.72, 0);
+      controls.update();
+    }
     updateOverlayVisibility();
     mtSyncViewport();
   };
@@ -1169,8 +1176,8 @@
   };
 
   window.mtResetView = function () {
-    camera.position.set(0, 1.45, 4.3);
-    controls.target.set(0, 0.72, 0);
+    camera.position.set(0, 1.45, _viewMode === 'vr' ? 6.2 : 4.3);
+    controls.target.set(0, 0.78, 0);
     controls.update();
     phys.pos.set(0, 0, 0);
     phys.vel.set(0, 0, 0);
@@ -1184,7 +1191,7 @@
     const isCameraBg = (_viewMode === 'ar' || _viewMode === '4d');
     holoRingGroup.visible = _overlayCfg.holographicRing && (isCameraBg || _viewMode === '3d_plus' || _viewMode === '4d');
     neonGrid.visible = _overlayCfg.neonGrid && !isCameraBg;
-    starGroup.visible = _overlayCfg.starfield && !isCameraBg;
+    starGroup.visible = _overlayCfg.starfield && !isCameraBg && (_viewMode === 'vr' || _viewMode === '3d_plus');
     shadowFloor.visible = _overlayCfg.floorShadow;
     rimLight.intensity = _overlayCfg.rimGlow ? 1.85 : 0.25;
     vrLensMask.style.display = (_viewMode === 'vr' && _vrState.barrel) ? 'block' : 'none';
@@ -1195,6 +1202,7 @@
     const h = Math.max(1, optH || stage.clientHeight || window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _qualityPixelRatio));
     renderer.setSize(w, h, false);
+    camera.fov = (_viewMode === 'vr') ? 64 : 48;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     stereoCamera.aspect = 0.5;
@@ -1204,11 +1212,11 @@
     const w = renderer.domElement.clientWidth || window.innerWidth;
     const h = renderer.domElement.clientHeight || window.innerHeight;
     if (_viewMode === 'vr') {
+      const baseDist = Math.max(5.8, camera.position.distanceTo(controls.target));
       if (_vrState.active) {
-        const radius = camera.position.distanceTo(controls.target);
-        camera.position.x = controls.target.x + Math.sin(_vrState.yaw) * Math.cos(_vrState.pitch) * radius;
-        camera.position.y = controls.target.y + Math.sin(_vrState.pitch) * radius + 0.35;
-        camera.position.z = controls.target.z + Math.cos(_vrState.yaw) * Math.cos(_vrState.pitch) * radius;
+        camera.position.x = controls.target.x + Math.sin(_vrState.yaw) * Math.cos(_vrState.pitch) * baseDist;
+        camera.position.y = controls.target.y + Math.sin(_vrState.pitch) * baseDist + 0.28;
+        camera.position.z = controls.target.z + Math.cos(_vrState.yaw) * Math.cos(_vrState.pitch) * baseDist;
         camera.lookAt(controls.target);
         camera.rotation.z += _vrState.roll * 0.35;
       }

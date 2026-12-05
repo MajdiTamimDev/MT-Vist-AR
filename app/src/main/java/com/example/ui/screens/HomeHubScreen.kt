@@ -22,10 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,9 +44,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.localization.LocalizedStrings
+import com.example.model.AppLanguage
+import com.example.model.CatalogEntity
 import com.example.model.CategoryId
+import com.example.model.ViewMode
 import com.example.ui.components.EntityIconMapper
-import com.example.ui.components.NeonTopBanner
+import com.example.ui.components.PhotoAssetThumb
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.DeepSpaceBg
@@ -58,6 +59,7 @@ import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.PurpleNeon
 import com.example.ui.theme.RoyalIndigo
 import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TopBarHorizontalGradient
 
 private data class CategoryTileSpec(
     val id: CategoryId,
@@ -68,11 +70,13 @@ private data class CategoryTileSpec(
 
 @Composable
 fun HomeHubScreen(
+    activeEntity: CatalogEntity,
+    activeMode: ViewMode,
+    language: AppLanguage,
     strings: LocalizedStrings,
     onOpenCategory: (CategoryId) -> Unit,
-    onOpenImport: () -> Unit,
-    onOpenStudio: () -> Unit,
-    onOpenLibrary: () -> Unit,
+    onOpenActiveViewport: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tiles = listOf(
@@ -81,7 +85,7 @@ fun HomeHubScreen(
         CategoryTileSpec(CategoryId.OBJECTS, "3D+", GoldAccent, R.drawable.photo_cat_objects),
         CategoryTileSpec(CategoryId.VEHICLES, "AR", ElectricBlue, R.drawable.photo_cat_vehicles),
         CategoryTileSpec(CategoryId.SPACE, "VR", PurpleNeon, R.drawable.photo_cat_space),
-        CategoryTileSpec(CategoryId.MORE, "LAB", RoyalIndigo, R.drawable.photo_cat_more)
+        CategoryTileSpec(CategoryId.MORE, "2D→3D", RoyalIndigo, R.drawable.photo_cat_more)
     )
 
     Column(
@@ -91,63 +95,86 @@ fun HomeHubScreen(
             .statusBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        NeonTopBanner(
-            title = strings.appName,
-            subtitle = strings.slogan,
-            showHomeButton = false,
-            trailingContent = {
+        // Strict 3-element Top Bar: Brand Header | Active Mode/Entity Pill | Settings Button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(TopBarHorizontalGradient)
+                .border(1.2.dp, CyanNeon.copy(alpha = 0.78f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Element 1: Brand Title & Slogan
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = strings.appName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = strings.slogan,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GoldAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Element 2: Active Mode & Entity Indicator Pill (1-tap resume scene)
+            Surface(
+                color = DeepSpaceBg.copy(alpha = 0.58f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .clickable(onClick = onOpenActiveViewport)
+                    .testTag("home_active_status_pill")
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
-                    IconButton(
-                        onClick = onOpenStudio,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(DeepSpaceBg.copy(alpha = 0.45f))
-                            .testTag("home_studio_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoFixHigh,
-                            contentDescription = strings.photoStudio,
-                            tint = CyanNeon
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenLibrary,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(DeepSpaceBg.copy(alpha = 0.45f))
-                            .testTag("home_library_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = strings.library,
-                            tint = EmeraldNeon
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenImport,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(DeepSpaceBg.copy(alpha = 0.45f))
-                            .testTag("home_import_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AddPhotoAlternate,
-                            contentDescription = strings.import2d3d,
-                            tint = GoldAccent
-                        )
-                    }
+                    PhotoAssetThumb(
+                        photoAssetPath = activeEntity.photoAssetPath,
+                        fallbackIconKey = activeEntity.iconKey,
+                        contentDescription = activeEntity.localizedName(language),
+                        size = 24.dp,
+                        borderColor = CyanNeon
+                    )
+                    Text(
+                        text = activeMode.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GoldAccent,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
-        )
+
+            // Element 3: Unified Settings Button
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(DeepSpaceBg.copy(alpha = 0.45f))
+                    .testTag("home_settings_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = strings.settings,
+                    tint = GoldAccent
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Fixed Non-Scrolling Responsive Category Grid (2x3 Portrait / 3x2 Landscape)
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)

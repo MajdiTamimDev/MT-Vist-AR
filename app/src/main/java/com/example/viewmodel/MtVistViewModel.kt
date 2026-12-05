@@ -188,6 +188,21 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
     private val _showImportSheet = MutableStateFlow(false)
     val showImportSheet: StateFlow<Boolean> = _showImportSheet.asStateFlow()
 
+    private val _focusMode = MutableStateFlow(false)
+    val focusMode: StateFlow<Boolean> = _focusMode.asStateFlow()
+
+    private val _showModesSheet = MutableStateFlow(false)
+    val showModesSheet: StateFlow<Boolean> = _showModesSheet.asStateFlow()
+
+    private val _showInteractSheet = MutableStateFlow(false)
+    val showInteractSheet: StateFlow<Boolean> = _showInteractSheet.asStateFlow()
+
+    private val _showCaptureSheet = MutableStateFlow(false)
+    val showCaptureSheet: StateFlow<Boolean> = _showCaptureSheet.asStateFlow()
+
+    private val _librarySubTab = MutableStateFlow(0)
+    val librarySubTab: StateFlow<Int> = _librarySubTab.asStateFlow()
+
     private val _lastPhotoRawBytes = MutableStateFlow<ByteArray?>(null)
 
     private var webView: WebView? = null
@@ -203,6 +218,13 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             launch { soundEngine.ensureAllEntitySoundsPreloaded() }
             launch { _projects.value = projectManager.listProjects() }
+            launch {
+                settingsRepo.settingsFlow.collect { s ->
+                    if (_vrConfig.value.ipdMeters != s.ipdMeters) {
+                        _vrConfig.value = _vrConfig.value.copy(ipdMeters = s.ipdMeters)
+                    }
+                }
+            }
             restoreAutoSaveIfPresent()
             for (step in 1..20) {
                 _splashProgress.value = step / 20f
@@ -312,10 +334,18 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
             }
             MainTab.GALLERY -> {
                 refreshGallery()
-                _currentTab.value = MainTab.GALLERY
+                _librarySubTab.value = 1
+                _currentTab.value = MainTab.LIBRARY
             }
             MainTab.LIBRARY -> {
+                refreshGallery()
                 _projects.value = projectManager.listProjects()
+                _currentTab.value = MainTab.LIBRARY
+            }
+            MainTab.FAVORITES -> {
+                refreshGallery()
+                _projects.value = projectManager.listProjects()
+                _librarySubTab.value = 2
                 _currentTab.value = MainTab.LIBRARY
             }
             MainTab.DIAGNOSTICS -> {
@@ -323,6 +353,49 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                 _currentTab.value = MainTab.DIAGNOSTICS
             }
             else -> _currentTab.value = tab
+        }
+    }
+
+    fun openUnifiedLibrary(subTab: Int = 0) {
+        _librarySubTab.value = subTab.coerceIn(0, 2)
+        refreshGallery()
+        _projects.value = projectManager.listProjects()
+        _currentTab.value = MainTab.LIBRARY
+    }
+
+    fun setLibrarySubTab(subTab: Int) {
+        _librarySubTab.value = subTab.coerceIn(0, 2)
+    }
+
+    fun toggleFocusMode() {
+        _focusMode.value = !_focusMode.value
+    }
+
+    fun setFocusMode(enabled: Boolean) {
+        _focusMode.value = enabled
+    }
+
+    fun setModesSheetVisible(visible: Boolean) {
+        _showModesSheet.value = visible
+        if (visible) {
+            _showInteractSheet.value = false
+            _showCaptureSheet.value = false
+        }
+    }
+
+    fun setInteractSheetVisible(visible: Boolean) {
+        _showInteractSheet.value = visible
+        if (visible) {
+            _showModesSheet.value = false
+            _showCaptureSheet.value = false
+        }
+    }
+
+    fun setCaptureSheetVisible(visible: Boolean) {
+        _showCaptureSheet.value = visible
+        if (visible) {
+            _showModesSheet.value = false
+            _showInteractSheet.value = false
         }
     }
 
@@ -482,6 +555,15 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setIpdMeters(ipdMeters: Float) {
+        val clamped = ipdMeters.coerceIn(0.052f, 0.076f)
+        _vrConfig.value = _vrConfig.value.copy(ipdMeters = clamped)
+        viewModelScope.launch { settingsRepo.setIpdMeters(clamped) }
+        if (_viewMode.value == ViewMode.VR) {
+            pushVrPoseToWebView()
+        }
+    }
+
     fun toggleFavorite(entityId: String) {
         viewModelScope.launch { settingsRepo.toggleFavorite(entityId) }
     }
@@ -489,6 +571,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
     fun resetSettingsToDefault() {
         viewModelScope.launch {
             settingsRepo.resetToDefaults()
+            _vrConfig.value = VrConfig()
             webView?.post { webView?.evaluateJavascript("window.mtSetQuality(2.0);", null) }
         }
     }
@@ -544,6 +627,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         val safeColor = JSONObject.quote(item.colorHex)
         val safeId = JSONObject.quote(item.id)
         val safePhoto = JSONObject.quote(item.photoAssetPath ?: "")
+        _showInteractSheet.value = false
         webView?.post {
             webView?.evaluateJavascript(
                 "window.mtTriggerAction('${action.suffix}', $safeId, $safeLabel, $safeColor, $safePhoto);",
