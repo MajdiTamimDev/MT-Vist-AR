@@ -8,6 +8,7 @@ import com.example.localization.AppStrings
 import com.example.model.AppLanguage
 import com.example.model.CategoryId
 import com.example.model.EntityAction
+import com.example.model.EntityEmotion
 import com.example.model.InteractiveItemGroup
 import com.example.model.ViewMode
 import com.example.physics.ActionReactionPhysicsEngine
@@ -23,20 +24,38 @@ class MtVistEnginesTest {
 
     @Test
     fun catalogAndLocalizationAreCompleteWithoutUiEmojis() {
-        assertEquals(12, CatalogRepository.interactiveItems.size)
+        assertEquals(14, CatalogRepository.interactiveItems.size)
+        assertTrue(CatalogRepository.interactiveItems.any { it.group == InteractiveItemGroup.FOOD && it.id == "lettuce" })
         assertTrue(CatalogRepository.interactiveItems.any { it.group == InteractiveItemGroup.FOOD && it.id == "apple" })
         assertTrue(CatalogRepository.interactiveItems.any { it.group == InteractiveItemGroup.DRINK && it.id == "water" })
+        assertTrue(CatalogRepository.interactiveItems.any { it.group == InteractiveItemGroup.DRINK && it.id == "milk" })
         assertTrue(CatalogRepository.interactiveItems.any { it.group == InteractiveItemGroup.ITEMS && it.id == "compass" })
 
+        assertTrue(CatalogRepository.defaultEntities.size >= 30)
         for (cat in CategoryId.entries) {
             assertTrue("Missing entity for $cat", CatalogRepository.defaultEntities.any { it.category == cat })
         }
-        for (entity in CatalogRepository.defaultEntities) {
-            assertEquals("photoreal", entity.source)
-            assertFalse("Missing photoAssetPath for ${entity.id}", entity.photoAssetPath.isNullOrBlank())
+
+        val requiredIds = listOf(
+            "duck", "penguin", "eagle", "macaw",
+            "panda", "lion", "tiger", "cheetah", "bear", "wolf",
+            "dog", "golden_retriever", "pug", "horse", "pony", "goat", "cat", "hedgehog",
+            "dolphin", "shark", "octopus", "turtle", "anglerfish",
+            "trex", "triceratops", "crocodile", "snake",
+            "human", "robot", "sportscar", "rover", "rocket", "earth", "saturn"
+        )
+        val presentIds = CatalogRepository.defaultEntities.map { it.id }.toSet()
+        for (id in requiredIds) {
+            assertTrue("Missing required 3D entity: $id", presentIds.contains(id))
         }
-        for (item in CatalogRepository.interactiveItems) {
-            assertFalse("Missing photoAssetPath for ${item.id}", item.photoAssetPath.isNullOrBlank())
+
+        for (entity in CatalogRepository.defaultEntities) {
+            assertTrue(
+                "Invalid source ${entity.source} for ${entity.id}",
+                entity.source == "articulated3d" || entity.source == "photoreal"
+            )
+            assertTrue(entity.mass > 0f)
+            assertTrue(entity.primaryColorHex.startsWith("#"))
         }
 
         for (lang in AppLanguage.entries) {
@@ -45,6 +64,12 @@ class MtVistEnginesTest {
             assertEquals("Explore • Interact • Learn", strings.slogan)
             assertTrue(strings.studioTitle.isNotBlank())
             assertTrue(strings.diagnosticsTitle.isNotBlank())
+            for (cat in CategoryId.entries) {
+                assertTrue(strings.categoryTitle(cat).isNotBlank())
+            }
+            for (emotion in EntityEmotion.entries) {
+                assertTrue(strings.emotionTitle(emotion).isNotBlank())
+            }
         }
     }
 
@@ -52,24 +77,29 @@ class MtVistEnginesTest {
     fun soundEngineGeneratesValid48kHzPcm16MonoWavs() {
         val eatWav = SoundEngine.synthesizeEntityActionWav("panda", 1.15f, EntityAction.EAT)
         val drinkWav = SoundEngine.synthesizeEntityActionWav("panda", 1.15f, EntityAction.DRINK)
+        val duckWav = SoundEngine.synthesizeEntityActionWav("duck", 0.85f, EntityAction.EAT)
+        val catWav = SoundEngine.synthesizeEntityActionWav("cat", 0.78f, EntityAction.TICKLE)
         val trexWav = SoundEngine.synthesizeEntityActionWav("trex", 2.4f, EntityAction.LISTEN)
 
-        assertTrue(eatWav.size > 44)
-        assertEquals("RIFF", String(eatWav.copyOfRange(0, 4), Charsets.US_ASCII))
-        assertEquals("WAVE", String(eatWav.copyOfRange(8, 12), Charsets.US_ASCII))
+        for (wav in listOf(eatWav, drinkWav, duckWav, catWav, trexWav)) {
+            assertTrue(wav.size > 44)
+            assertEquals("RIFF", String(wav.copyOfRange(0, 4), Charsets.US_ASCII))
+            assertEquals("WAVE", String(wav.copyOfRange(8, 12), Charsets.US_ASCII))
 
-        val header = ByteBuffer.wrap(eatWav, 0, 44).order(ByteOrder.LITTLE_ENDIAN)
-        header.position(22)
-        val channels = header.short.toInt()
-        val sampleRate = header.int
-        header.position(34)
-        val bitsPerSample = header.short.toInt()
+            val header = ByteBuffer.wrap(wav, 0, 44).order(ByteOrder.LITTLE_ENDIAN)
+            header.position(22)
+            val channels = header.short.toInt()
+            val sampleRate = header.int
+            header.position(34)
+            val bitsPerSample = header.short.toInt()
 
-        assertEquals(1, channels)
-        assertEquals(48000, sampleRate)
-        assertEquals(16, bitsPerSample)
+            assertEquals(1, channels)
+            assertEquals(48000, sampleRate)
+            assertEquals(16, bitsPerSample)
+        }
         assertFalse(eatWav.contentEquals(drinkWav))
-        assertFalse(trexWav.contentEquals(eatWav))
+        assertFalse(duckWav.contentEquals(trexWav))
+        assertFalse(catWav.contentEquals(duckWav))
     }
 
     @Test

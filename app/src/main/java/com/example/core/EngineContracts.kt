@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,17 +102,28 @@ object CoreRuntime {
     fun probeDeviceCapabilities(context: Context): DeviceCapabilities {
         val pm = context.packageManager
         val hasCamera = pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
-        val hasArCoreFeature = pm.hasSystemFeature("android.hardware.camera.ar")
+        val arAvailability = runCatching {
+            ArCoreApk.getInstance().checkAvailability(context)
+        }.getOrNull()
+        val hasArCoreFeature = pm.hasSystemFeature("android.hardware.camera.ar") ||
+            (arAvailability?.isSupported == true)
+
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val hasRot = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null ||
             sm?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null
         val hasLin = sm?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
         val hasGyro = sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null
         val hasAccel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+
         val arStatus = when {
-            hasArCoreFeature && hasCamera -> "AR Hardware + CameraX Ready"
-            hasCamera -> "CameraX AR Overlay Ready (Hardware ARCore sensor absent)"
-            else -> "3D / VR Viewport Mode (No Camera Detected)"
+            arAvailability == ArCoreApk.Availability.SUPPORTED_INSTALLED && hasCamera ->
+                "ARCore Ready + CameraX Projection"
+            hasArCoreFeature && hasCamera ->
+                "ARCore Supported + CameraX IMU Overlay Ready"
+            hasCamera ->
+                "CameraX + IMU 6DoF AR Projection Ready"
+            else ->
+                "3D / VR Viewport Mode (No Camera Detected)"
         }
         return DeviceCapabilities(
             hasCamera = hasCamera,

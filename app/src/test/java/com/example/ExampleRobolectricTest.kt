@@ -2,12 +2,17 @@ package com.example
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import com.example.ai.AiVisionEngine
+import com.example.ar.ArCorePlaneTracker
+import com.example.assets.ReliefMeshExporter
 import com.example.image.ImageAdjustments
 import com.example.image.ImageEditSession
 import com.example.image.ImageEditorEngine
+import com.example.media.ImageCutoutEngine
 import com.example.model.OverlayConfig
 import com.example.model.ViewMode
 import com.example.projects.ProjectManager
@@ -22,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -91,5 +98,67 @@ class ExampleRobolectricTest {
         val analysis = AiVisionEngine.analyzeImageComplexity(bmp)
         assertTrue(analysis.meanLuminance in 0f..1f)
     }
-}
 
+    @Test
+    fun `magic background eraser strips border and preserves foreground`() = runBlocking {
+        val w = 48
+        val h = 48
+        val src = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val isCenter = x in 14..34 && y in 14..34
+                src.setPixel(
+                    x,
+                    y,
+                    if (isCenter) Color.rgb(34, 197, 94) else Color.rgb(245, 245, 245)
+                )
+            }
+        }
+        val pngBytes = ByteArrayOutputStream().also {
+            src.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        src.recycle()
+
+        val result = ImageCutoutEngine.segmentAndPreparePhotoBytes(
+            rawBytes = pngBytes,
+            strongCutout = true
+        ) {}
+
+        assertTrue(result.dataUri.startsWith("data:image/png;base64,"))
+        val decodedBytes = Base64.decode(result.dataUri.substringAfter("base64,"), Base64.DEFAULT)
+        val outBmp = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)
+        assertNotNull(outBmp)
+        assertEquals(0, Color.alpha(outBmp.getPixel(1, 1)))
+        assertTrue(Color.alpha(outBmp.getPixel(outBmp.width / 2, outBmp.height / 2)) > 200)
+        outBmp.recycle()
+    }
+
+    @Test
+    fun `double sided relief mesh exporter generates volumetric front back shells and glb`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val outDir = File(context.cacheDir, "relief_test_out").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val bmp = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(56, 189, 248))
+        }
+        val res = ReliefMeshExporter.export(bmp, outDir, "unit_relief", alsoBuildGlb = true)
+        bmp.recycle()
+
+        assertEquals(20 * 20 * 2, res.vertices)
+        assertTrue(res.faces > 0)
+        assertTrue(res.obj.exists())
+        assertTrue(res.glb?.exists() == true)
+        outDir.deleteRecursively()
+    }
+
+    @Test
+    fun `arcore plane tracker probes availability safely`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tracker = ArCorePlaneTracker(context) { _, _, _ -> }
+        tracker.probeAvailability()
+        assertTrue(tracker.state.value.statusLabel.isNotBlank())
+        tracker.stop()
+    }
+}

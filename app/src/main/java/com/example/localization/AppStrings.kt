@@ -2,6 +2,7 @@ package com.example.localization
 
 import com.example.model.AppLanguage
 import com.example.model.CategoryId
+import com.example.model.EntityEmotion
 
 data class LocalizedStrings(
     val appName: String,
@@ -25,10 +26,10 @@ data class LocalizedStrings(
     val help: String,
     val settings: String,
     val catAnimals: String,
+    val catBirds: String,
+    val catMarine: String,
     val catDinosaurs: String,
-    val catObjects: String,
     val catVehicles: String,
-    val catSpace: String,
     val catMore: String,
     val auto: String,
     val landscape: String,
@@ -145,15 +146,28 @@ data class LocalizedStrings(
     val settingsAudioGroup: String,
     val settingsSystemGroup: String,
     val closeLabel: String,
-    val allEntitiesLabel: String
+    val allEntitiesLabel: String,
+    val emotionCurious: String,
+    val emotionGrateful: String,
+    val emotionHappy: String,
+    val emotionDizzySad: String,
+    val emotionExcited: String
 ) {
     fun categoryTitle(category: CategoryId): String = when (category) {
         CategoryId.ANIMALS -> catAnimals
+        CategoryId.BIRDS -> catBirds
+        CategoryId.MARINE -> catMarine
         CategoryId.DINOSAURS -> catDinosaurs
-        CategoryId.OBJECTS -> catObjects
         CategoryId.VEHICLES -> catVehicles
-        CategoryId.SPACE -> catSpace
         CategoryId.MORE -> catMore
+    }
+
+    fun emotionTitle(emotion: EntityEmotion): String = when (emotion) {
+        EntityEmotion.CURIOUS -> emotionCurious
+        EntityEmotion.GRATEFUL -> emotionGrateful
+        EntityEmotion.HAPPY -> emotionHappy
+        EntityEmotion.DIZZY_SAD -> emotionDizzySad
+        EntityEmotion.EXCITED -> emotionExcited
     }
 }
 
@@ -180,11 +194,11 @@ object AppStrings {
         help = "مساعدة",
         settings = "الإعدادات",
         catAnimals = "حيوانات 3D",
-        catDinosaurs = "ديناصورات 4D",
-        catObjects = "مجسمات 3D",
-        catVehicles = "سيارات ومركبات",
-        catSpace = "الفضاء والكواكب",
-        catMore = "المزيد من الفئات",
+        catBirds = "طيور 3D",
+        catMarine = "أسماك وبحر",
+        catDinosaurs = "زواحف وديناصورات",
+        catVehicles = "مركبات وفضاء",
+        catMore = "بشر وروبوتات و2D→3D",
         auto = "تلقائي",
         landscape = "أفقي",
         portrait = "رأسي",
@@ -205,7 +219,7 @@ object AppStrings {
         starfield = "حقل النجوم الفضائي",
         floorShadow = "ظل الإسقاط الأرضي",
         rimGlow = "توهج الحواف النيوني",
-        strongCutout = "تفريغ قوي للخلفية المعقدة",
+        strongCutout = "ممحاة الخلفية السحرية القوية",
         settingsTitle = "إعدادات MT-Vist AR",
         orientationLabel = "اتجاه الشاشة",
         themeLabel = "مظهر التطبيق",
@@ -236,18 +250,18 @@ object AppStrings {
         emptyGallery = "المعرض فارغ حالياً. التقط صورة أو سجّل فيديو من مشهد AR/4D.",
         emptyFavorites = "لا توجد مجسمات في المفضلة بعد. اضغط على القلب في أي مجسم لحفظه.",
         gamesTitle = "تحدي المعرفة والفيزياء 4D",
-        gamesSubtitle = "اختبر معلوماتك عن المجسمات والفضاء والديناصورات",
+        gamesSubtitle = "اختبر معلوماتك عن الحيوانات والطيور والفضاء والديناصورات",
         gamesScore = "النقاط",
         nextQuestion = "السؤال التالي",
         correctAnswer = "إجابة صحيحة (+10 نقاط)",
         wrongAnswer = "حاول مرة أخرى في التحدي القادم",
         helpTitle = "دليل الاستخدام التفاعلي",
         helpGestureTitle = "التحكم باللمس وفيزياء نيوتن",
-        helpGestureBody = "اسحب بإصبع واحد لتدوير المجسم، وباصبعين للتكبير، وهزّ الهاتف لتفعيل ارتداد فيزياء نيوتن عبر مستشعر التسارع.",
+        helpGestureBody = "اسحب بإصبع واحد لتدوير المجسم، وباصبعين للتكبير، والمس المجسم مباشرة لدغدغته، وهزّ الهاتف لتفعيل ارتداد فيزياء نيوتن.",
         helpModesTitle = "أوضاع 3D / VR / 4D / AR / 3D+",
-        helpModesBody = "يعرض وضع AR و 4D المجسم فوق الكاميرا الحية مع منصة الهولوغرام النيونية، بينما يقسم VR المشهد إلى عينين مجسمتين بنسبة 0.5 مع تتبع الرأس.",
-        helpImportTitle = "تحويل 2D إلى 3D ومحرر الصور واستيراد النماذج",
-        helpImportBody = "استخدم استوديو الصور لتحرير اللقطات وتوليد خريطة العمق وتصدير OBJ/GLB، أو استورد ملفات GLB/GLTF/OBJ/FBX مباشرة.",
+        helpModesBody = "يعرض وضع AR و 4D المجسم ثلاثي الأبعاد مباشرة فوق الكاميرا الحية مع تتبع ARCore والحساسات، بينما يقسم VR المشهد إلى عينين مجسمتين.",
+        helpImportTitle = "ممحاة الخلفية السحرية و 2D إلى 3D",
+        helpImportBody = "استخدم ممحاة الخلفية السحرية لتحويل أي صورة إلى مجسم ثلاثي الأبعاد مجسم الوجهين مع تصدير GLB/OBJ، أو استورد ملفات 3D مباشرة.",
         massLabel = "الكتلة",
         selectedItemLabel = "العنصر المختار",
         activeReactionLabel = "التفاعل النشط",
@@ -300,7 +314,12 @@ object AppStrings {
         settingsAudioGroup = "الصوت والتفاعل",
         settingsSystemGroup = "اللغة والنظام",
         closeLabel = "إغلاق",
-        allEntitiesLabel = "الكل"
+        allEntitiesLabel = "الكل",
+        emotionCurious = "فضولي ومنتبه",
+        emotionGrateful = "شكراً لك! ممتن وسعيد",
+        emotionHappy = "يضحك ومبتهج!",
+        emotionDizzySad = "دائخ ومتضايق من الهزّ!",
+        emotionExcited = "متحمس ومتفاعل"
     )
 
     private val en = LocalizedStrings(
@@ -324,12 +343,12 @@ object AppStrings {
         diagnostics = "Diagnostics",
         help = "Help",
         settings = "Settings",
-        catAnimals = "3D Animals",
-        catDinosaurs = "Dinosaurs 4D",
-        catObjects = "3D Objects",
-        catVehicles = "Cars & Vehicles",
-        catSpace = "Space & Planets",
-        catMore = "More Categories",
+        catAnimals = "Animals 3D",
+        catBirds = "Birds 3D",
+        catMarine = "Fish & Marine",
+        catDinosaurs = "Reptiles & Dinos",
+        catVehicles = "Vehicles & Space",
+        catMore = "Human, Robots & 2D→3D",
         auto = "Auto",
         landscape = "Land",
         portrait = "Port",
@@ -350,7 +369,7 @@ object AppStrings {
         starfield = "Deep Space Starfield",
         floorShadow = "Projection Floor Shadow",
         rimGlow = "Neon Rim Glow",
-        strongCutout = "Strong Cutout (Complex BG)",
+        strongCutout = "Magic BG Eraser (Complex)",
         settingsTitle = "MT-Vist AR Settings",
         orientationLabel = "Screen Orientation",
         themeLabel = "App Theme",
@@ -381,18 +400,18 @@ object AppStrings {
         emptyGallery = "Gallery is empty. Capture a photo or record video in AR/4D.",
         emptyFavorites = "No favorites yet. Tap the heart icon on any model to save it.",
         gamesTitle = "4D Knowledge & Physics Quiz",
-        gamesSubtitle = "Test your mastery of animals, space, and dinosaurs",
+        gamesSubtitle = "Test your mastery of animals, birds, space, and dinosaurs",
         gamesScore = "Score",
         nextQuestion = "Next Question",
         correctAnswer = "Correct (+10 Points)",
         wrongAnswer = "Keep exploring and try the next one",
         helpTitle = "Interactive Studio Guide",
-        helpGestureTitle = "Touch & Newton Physics",
-        helpGestureBody = "Drag to orbit, pinch to zoom, and shake your phone to trigger real Newton action-reaction impulses divided by entity mass.",
+        helpGestureTitle = "Touch, Tickle & Newton Physics",
+        helpGestureBody = "Drag to orbit, pinch to zoom, tap directly on the 3D creature to tickle it, and shake the phone for Newton physics.",
         helpModesTitle = "3D / VR / 4D / AR / 3D+ Modes",
-        helpModesBody = "AR & 4D project over the live camera with a Holographic Ring Platform, while VR renders dual stereo eyes at 0.5 aspect with head tracking.",
-        helpImportTitle = "Photo Studio, 2D to 3D & Model Importer",
-        helpImportBody = "Use Photo Studio for non-destructive edits, AI depth estimation, and GLB relief export, or import GLB/GLTF/OBJ/FBX models.",
+        helpModesBody = "AR & 4D project the articulated 3D creature directly over the camera feed with ARCore/IMU tracking; VR splits into stereo eyes.",
+        helpImportTitle = "Magic BG Eraser, 2D to 3D & Models",
+        helpImportBody = "Convert any photo into a double-sided volumetric 3D relief with Magic Background Eraser, or import GLB/GLTF/OBJ/FBX models.",
         massLabel = "Mass",
         selectedItemLabel = "Selected",
         activeReactionLabel = "Reaction",
@@ -445,7 +464,12 @@ object AppStrings {
         settingsAudioGroup = "Sound & Interaction",
         settingsSystemGroup = "Language & System",
         closeLabel = "Close",
-        allEntitiesLabel = "All"
+        allEntitiesLabel = "All",
+        emotionCurious = "Curious & Attentive",
+        emotionGrateful = "Thank You! Grateful",
+        emotionHappy = "Happy & Laughing!",
+        emotionDizzySad = "Dizzy & Upset!",
+        emotionExcited = "Excited & Active"
     )
 
     private val fr = LocalizedStrings(
@@ -470,11 +494,11 @@ object AppStrings {
         help = "Aide",
         settings = "Paramètres",
         catAnimals = "Animaux 3D",
-        catDinosaurs = "Dinosaures 4D",
-        catObjects = "Objets 3D",
-        catVehicles = "Voitures & Véhicules",
-        catSpace = "Espace & Planètes",
-        catMore = "Plus de Catégories",
+        catBirds = "Oiseaux 3D",
+        catMarine = "Océan & Poissons",
+        catDinosaurs = "Reptiles & Dinos",
+        catVehicles = "Véhicules & Espace",
+        catMore = "Humains, Robots & 2D→3D",
         auto = "Auto",
         landscape = "Paysage",
         portrait = "Portrait",
@@ -495,7 +519,7 @@ object AppStrings {
         starfield = "Champ d'Étoiles Spatial",
         floorShadow = "Ombre au Sol",
         rimGlow = "Lueur Néon des Bords",
-        strongCutout = "Découpe Forte (Fond Complexe)",
+        strongCutout = "Gomme Magique (Fond Complexe)",
         settingsTitle = "Paramètres MT-Vist AR",
         orientationLabel = "Orientation de l'écran",
         themeLabel = "Thème",
@@ -526,18 +550,18 @@ object AppStrings {
         emptyGallery = "La galerie est vide. Capturez une photo ou vidéo en AR/4D.",
         emptyFavorites = "Aucun favori pour l'instant. Touchez le cœur sur un modèle.",
         gamesTitle = "Quiz Savoir & Physique 4D",
-        gamesSubtitle = "Testez vos connaissances sur l'espace, les animaux et les dinosaures",
+        gamesSubtitle = "Testez vos connaissances sur les animaux, l'espace et les dinosaures",
         gamesScore = "Score",
         nextQuestion = "Question Suivante",
         correctAnswer = "Bonne réponse (+10 Points)",
         wrongAnswer = "Continuez d'explorer pour la prochaine",
         helpTitle = "Guide Interactif du Studio",
-        helpGestureTitle = "Gestes & Physique de Newton",
-        helpGestureBody = "Glissez pour pivoter, pincez pour zoomer, et secouez le téléphone pour déclencher les impulsions Newtoniennes.",
+        helpGestureTitle = "Gestes, Chatouilles & Newton",
+        helpGestureBody = "Glissez pour pivoter, pincez pour zoomer, touchez le modèle pour le chatouiller et secouez pour la physique Newtonienne.",
         helpModesTitle = "Modes 3D / VR / 4D / AR / 3D+",
-        helpModesBody = "AR et 4D affichent le modèle sur la caméra avec la plateforme holographique, tandis que VR rend en stéréo 0.5.",
-        helpImportTitle = "Studio Photo, Découpe 2D vers 3D & Importateur 3D",
-        helpImportBody = "Éditez vos photos dans le Studio, générez la carte de profondeur AI ou importez GLB/GLTF/OBJ/FBX.",
+        helpModesBody = "AR et 4D projettent le modèle 3D articulé directement sur la caméra avec suivi ARCore/IMU ; VR rend en stéréo 0.5.",
+        helpImportTitle = "Gomme Magique, 2D vers 3D & Modèles",
+        helpImportBody = "Transformez toute photo en relief 3D volumétrique double-face avec la Gomme Magique, ou importez GLB/GLTF/OBJ/FBX.",
         massLabel = "Masse",
         selectedItemLabel = "Sélectionné",
         activeReactionLabel = "Réaction",
@@ -590,7 +614,12 @@ object AppStrings {
         settingsAudioGroup = "Son & Interaction",
         settingsSystemGroup = "Langue & Système",
         closeLabel = "Fermer",
-        allEntitiesLabel = "Tout"
+        allEntitiesLabel = "Tout",
+        emotionCurious = "Curieux & Attentif",
+        emotionGrateful = "Merci ! Reconnaissant",
+        emotionHappy = "Joyeux & Rieur !",
+        emotionDizzySad = "Étourdi & Contrarié !",
+        emotionExcited = "Enthousiaste & Actif"
     )
 
     fun get(lang: AppLanguage): LocalizedStrings = when (lang) {

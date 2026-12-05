@@ -21,8 +21,8 @@ import kotlin.random.Random
 
 /**
  * Spatial 48 kHz / 16-bit PCM WAV sound engine.
- * Supports user-supplied WAV overrides at files/imports/<entityId>_<action>.wav
- * with synthesized 48kHz PCM WAV fallback cues.
+ * Generates species-distinct 48kHz WAV cues for all 32+ entities & emotions,
+ * and supports custom overrides at files/imports/<entityId>_<action>.wav.
  */
 class SoundEngine(private val context: Context) {
     private val audioAttributes = AudioAttributes.Builder()
@@ -62,7 +62,7 @@ class SoundEngine(private val context: Context) {
                 val targetFile = if (customFile != null) {
                     customFile
                 } else {
-                    val outFile = File(wavDir, "${key}_v2.wav")
+                    val outFile = File(wavDir, "${key}_v3.wav")
                     if (!outFile.exists() || outFile.length() < 4096L) {
                         val wavBytes = synthesizeEntityActionWav(entity.id, entity.mass, action)
                         FileOutputStream(outFile).use { it.write(wavBytes) }
@@ -72,7 +72,7 @@ class SoundEngine(private val context: Context) {
                 preloadWav(key, targetFile)
             }
         }
-        AppLogger.info("SoundEngine", "Preloaded 48kHz audio cues (${soundIdByKey.size} streams)")
+        AppLogger.info("SoundEngine", "Preloaded 48kHz PCM WAV streams (${soundIdByKey.size} cues)")
     }
 
     suspend fun ensureCustomEntitySounds(entityId: String, mass: Float) = withContext(Dispatchers.IO) {
@@ -83,7 +83,7 @@ class SoundEngine(private val context: Context) {
             val targetFile = if (customFile != null) {
                 customFile
             } else {
-                val outFile = File(wavDir, "${key}_v2.wav")
+                val outFile = File(wavDir, "${key}_v3.wav")
                 if (!outFile.exists()) {
                     val wavBytes = synthesizeEntityActionWav(entityId, mass, action)
                     FileOutputStream(outFile).use { it.write(wavBytes) }
@@ -139,9 +139,6 @@ class SoundEngine(private val context: Context) {
         }
     }
 
-    /**
-     * Plays sound cleanly without overlapping previous streams, with stereo pan (-1f..+1f).
-     */
     fun playEntitySound(
         entityId: String,
         action: EntityAction,
@@ -227,11 +224,34 @@ class SoundEngine(private val context: Context) {
 
         fun synthesizeEntityActionWav(entityId: String, mass: Float, action: EntityAction): ByteArray {
             val basePitch = when (entityId) {
+                "duck" -> 425.0
+                "penguin" -> 510.0
+                "eagle" -> 1650.0
+                "macaw" -> 920.0
                 "panda" -> 340.0
-                "lion" -> 118.0
+                "lion" -> 114.0
+                "tiger" -> 104.0
+                "cheetah" -> 580.0
+                "bear" -> 96.0
+                "wolf" -> 310.0
+                "dog" -> 265.0
+                "golden_retriever" -> 240.0
+                "pug" -> 345.0
+                "horse" -> 380.0
+                "pony" -> 460.0
+                "goat" -> 330.0
+                "cat" -> 540.0
+                "hedgehog" -> 760.0
                 "dolphin" -> 1180.0
+                "shark" -> 86.0
+                "octopus" -> 210.0
+                "turtle" -> 195.0
+                "anglerfish" -> 168.0
                 "trex" -> 76.0
                 "triceratops" -> 98.0
+                "crocodile" -> 82.0
+                "snake" -> 640.0
+                "human" -> 440.0
                 "lantern_obj" -> 690.0
                 "compass_obj" -> 560.0
                 "sportscar" -> 142.0
@@ -245,12 +265,12 @@ class SoundEngine(private val context: Context) {
             }
 
             val durationSec = when (action) {
-                EntityAction.BASE -> 0.68
-                EntityAction.EAT -> 0.62
-                EntityAction.DRINK -> 0.64
-                EntityAction.SHAKE -> 0.54
-                EntityAction.TICKLE -> 0.60
-                EntityAction.LISTEN -> 0.78
+                EntityAction.BASE -> 0.72
+                EntityAction.EAT -> 0.66
+                EntityAction.DRINK -> 0.68
+                EntityAction.SHAKE -> 0.58
+                EntityAction.TICKLE -> 0.64
+                EntityAction.LISTEN -> 0.84
             }
 
             val sampleCount = (SAMPLE_RATE * durationSec).toInt()
@@ -261,27 +281,32 @@ class SoundEngine(private val context: Context) {
             var phase2 = 0.0
             var phase3 = 0.0
 
-            val isDinoOrLion = entityId == "trex" || entityId == "triceratops" || entityId == "lion"
-            val isVehicleOrRocket = entityId == "sportscar" || entityId == "rover" || entityId == "rocket"
-            val isDolphin = entityId == "dolphin"
-            val isRobot = entityId == "robot"
+            val isRoarPredator = entityId in setOf("trex", "triceratops", "lion", "tiger", "bear", "crocodile")
+            val isCanine = entityId in setOf("dog", "golden_retriever", "pug")
+            val isVehicleOrRocket = entityId in setOf("sportscar", "rover", "rocket")
+            val isAquatic = entityId in setOf("dolphin", "shark", "octopus", "turtle", "anglerfish")
 
             for (i in 0 until sampleCount) {
                 val t = i.toDouble() / SAMPLE_RATE
                 val progress = t / durationSec
-                val attack = (t / 0.020).coerceIn(0.0, 1.0)
-                val decay = exp(-2.6 * progress)
+                val attack = (t / 0.018).coerceIn(0.0, 1.0)
+                val decay = exp(-2.4 * progress)
 
                 val signal: Double = when (action) {
                     EntityAction.EAT -> {
-                        val crunchRate = if (isDinoOrLion) 5.5 else 7.0
+                        val crunchRate = if (isRoarPredator) 5.5 else 7.2
                         val bitePhase = (t * crunchRate) % 1.0
-                        val biteEnv = exp(-7.5 * bitePhase)
-                        val crunchFreq = basePitch * (1.25 - 0.42 * bitePhase)
+                        val biteEnv = exp(-7.0 * bitePhase)
+                        val crunchFreq = basePitch * (1.24 - 0.40 * bitePhase)
                         phase1 += 2.0 * PI * crunchFreq / SAMPLE_RATE
                         phase2 += 2.0 * PI * (crunchFreq * 2.15) / SAMPLE_RATE
                         val crispNoise = (rng.nextDouble() * 2.0 - 1.0) * 0.28 * biteEnv
-                        (sin(phase1) * 0.52 + sin(phase2) * 0.28) * biteEnv + crispNoise
+                        // Happy thankful ascending chime in final 25% of feeding cue
+                        val happyChime = if (progress > 0.72) {
+                            val u = (progress - 0.72) / 0.28
+                            sin(2.0 * PI * 660.0 * t + sin(2.0 * PI * 880.0 * t) * 0.3) * 0.24 * sin(PI * u)
+                        } else 0.0
+                        (sin(phase1) * 0.50 + sin(phase2) * 0.28) * biteEnv + crispNoise + happyChime
                     }
                     EntityAction.DRINK -> {
                         val glugStep = (t * 6.0).toInt()
@@ -290,29 +315,101 @@ class SoundEngine(private val context: Context) {
                         phase1 += 2.0 * PI * bubbleFreq / SAMPLE_RATE
                         phase2 += 2.0 * PI * (bubbleFreq * 1.5) / SAMPLE_RATE
                         val bubbleEnv = sin(PI * glugLocal) * exp(-1.2 * glugLocal)
-                        (sin(phase1) * 0.70 + sin(phase2) * 0.24) * bubbleEnv
+                        val happyChime = if (progress > 0.74) 0.20 * sin(2.0 * PI * 784.0 * t) * exp(-4.0 * (progress - 0.74)) else 0.0
+                        (sin(phase1) * 0.68 + sin(phase2) * 0.24) * bubbleEnv + happyChime
                     }
                     EntityAction.SHAKE -> {
-                        val bounceFreq = basePitch * (0.85 + 0.45 * sin(2.0 * PI * 11.0 * t))
-                        phase1 += 2.0 * PI * bounceFreq / SAMPLE_RATE
-                        phase2 += 2.0 * PI * (bounceFreq * 0.5) / SAMPLE_RATE
-                        val rattle = (rng.nextDouble() * 2.0 - 1.0) * 0.16 * exp(-5.2 * progress)
-                        (sin(phase1) * 0.55 + sin(phase2) * 0.35) * exp(-3.4 * progress) + rattle
+                        // Dizzy wobbly warble indicating upset / dizzy motion
+                        val wobble = 1.0 + 0.35 * sin(2.0 * PI * 12.5 * t)
+                        val descend = 1.0 - 0.28 * progress
+                        val dizzyFreq = (basePitch.coerceIn(140.0, 520.0)) * wobble * descend
+                        phase1 += 2.0 * PI * dizzyFreq / SAMPLE_RATE
+                        phase2 += 2.0 * PI * (dizzyFreq * 0.5) / SAMPLE_RATE
+                        val rattle = (rng.nextDouble() * 2.0 - 1.0) * 0.14 * exp(-4.5 * progress)
+                        (sin(phase1) * 0.56 + sin(phase2) * 0.32) * exp(-2.8 * progress) + rattle
                     }
                     EntityAction.TICKLE -> {
-                        val noteIndex = (t * 8.0).toInt() % 5
+                        // Cheerful giggling arpeggio!
+                        val noteIndex = (t * 9.0).toInt() % 5
                         val mult = listOf(1.0, 1.25, 1.5, 1.875, 2.0)[noteIndex]
-                        val vibrato = 1.0 + 0.045 * sin(2.0 * PI * 16.0 * t)
-                        val freq = (basePitch.coerceIn(240.0, 880.0)) * mult * vibrato
+                        val vibrato = 1.0 + 0.05 * sin(2.0 * PI * 18.0 * t)
+                        val freq = (basePitch.coerceIn(260.0, 900.0)) * mult * vibrato
                         phase1 += 2.0 * PI * freq / SAMPLE_RATE
                         phase2 += 2.0 * PI * (freq * 2.0) / SAMPLE_RATE
-                        val gigglePulse = 0.55 + 0.45 * sin(2.0 * PI * 8.0 * t)
-                        (sin(phase1) * 0.62 + sin(phase2) * 0.25) * gigglePulse * decay
+                        val gigglePulse = 0.55 + 0.45 * sin(2.0 * PI * 9.0 * t)
+                        (sin(phase1) * 0.62 + sin(phase2) * 0.26) * gigglePulse * decay
                     }
                     EntityAction.LISTEN, EntityAction.BASE -> {
                         when {
-                            isDinoOrLion -> {
-                                // Deep realistic roar formant with chest growl & air rasp
+                            entityId == "duck" -> {
+                                // Realistic 3-burst nasal "quack-quack-quack" formant
+                                val burstLocal = (t * 3.8) % 1.0
+                                val env = exp(-5.4 * burstLocal) * sin(PI * burstLocal.coerceIn(0.0, 1.0))
+                                val f = 430.0 * (1.16 - 0.32 * burstLocal)
+                                phase1 += 2.0 * PI * f / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (f * 2.02) / SAMPLE_RATE
+                                phase3 += 2.0 * PI * (f * 3.05) / SAMPLE_RATE
+                                val nasal = sin(phase1) * 0.44 + sin(phase2) * 0.34 + sin(phase3) * 0.24
+                                nasal * env * 1.15
+                            }
+                            entityId == "penguin" || entityId == "macaw" -> {
+                                val pulse = (t * 4.5) % 1.0
+                                val env = sin(PI * pulse) * exp(-2.6 * pulse)
+                                val f = basePitch * (1.0 + 0.35 * sin(2.0 * PI * 5.0 * t))
+                                phase1 += 2.0 * PI * f / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (f * 1.65) / SAMPLE_RATE
+                                (sin(phase1) * 0.60 + sin(phase2) * 0.28) * env
+                            }
+                            entityId == "eagle" -> {
+                                val glide = basePitch * (1.05 - 0.38 * progress) * (1.0 + 0.03 * sin(2.0 * PI * 28.0 * t))
+                                phase1 += 2.0 * PI * glide / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (glide * 1.5) / SAMPLE_RATE
+                                (sin(phase1) * 0.62 + sin(phase2) * 0.24) * exp(-1.9 * progress)
+                            }
+                            entityId == "cat" -> {
+                                // Expressive Meow + gentle purr
+                                val contour = 0.85 + 0.45 * sin(PI * progress) - 0.22 * progress
+                                val f = basePitch * contour
+                                phase1 += 2.0 * PI * f / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (f * 2.0) / SAMPLE_RATE
+                                val purr = 0.78 + 0.22 * sin(2.0 * PI * 26.0 * t)
+                                (sin(phase1) * 0.60 + sin(phase2) * 0.22) * sin(PI * progress) * purr
+                            }
+                            isCanine -> {
+                                // Crisp energetic double bark
+                                val barkLocal = (t * 2.8) % 1.0
+                                val barkEnv = if (barkLocal < 0.45) exp(-8.5 * barkLocal) else 0.0
+                                val f = basePitch * (1.35 - 0.65 * barkLocal)
+                                phase1 += 2.0 * PI * f / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (f * 1.95) / SAMPLE_RATE
+                                val rasp = (rng.nextDouble() * 2.0 - 1.0) * 0.20 * barkEnv
+                                (sin(phase1) * 0.56 + sin(phase2) * 0.28) * barkEnv + rasp
+                            }
+                            entityId == "wolf" -> {
+                                val howl = basePitch * (0.85 + 0.58 * sin(PI * progress))
+                                phase1 += 2.0 * PI * howl / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (howl * 1.498) / SAMPLE_RATE
+                                (sin(phase1) * 0.65 + sin(phase2) * 0.22) * sin(PI * progress)
+                            }
+                            entityId == "horse" || entityId == "pony" -> {
+                                val whinny = basePitch * (1.35 - 0.55 * progress) * (1.0 + 0.10 * sin(2.0 * PI * 18.0 * t))
+                                phase1 += 2.0 * PI * whinny / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (whinny * 2.0) / SAMPLE_RATE
+                                (sin(phase1) * 0.55 + sin(phase2) * 0.28) * decay
+                            }
+                            entityId == "goat" -> {
+                                val bleat = 0.55 + 0.45 * sin(2.0 * PI * 22.0 * t)
+                                val f = basePitch * (1.0 + 0.12 * sin(PI * progress))
+                                phase1 += 2.0 * PI * f / SAMPLE_RATE
+                                phase2 += 2.0 * PI * (f * 2.1) / SAMPLE_RATE
+                                (sin(phase1) * 0.55 + sin(phase2) * 0.30) * bleat * decay
+                            }
+                            entityId == "snake" -> {
+                                val sss = (rng.nextDouble() * 2.0 - 1.0) * 0.42 * sin(PI * progress)
+                                phase1 += 2.0 * PI * 3200.0 / SAMPLE_RATE
+                                sss + sin(phase1) * 0.14 * sin(PI * progress)
+                            }
+                            isRoarPredator -> {
                                 val contour = 1.0 + 0.32 * sin(PI * progress) - 0.25 * progress
                                 val f0 = basePitch * contour * (1.0 + 0.06 * sin(2.0 * PI * 24.0 * t))
                                 phase1 += 2.0 * PI * f0 / SAMPLE_RATE
@@ -321,16 +418,14 @@ class SoundEngine(private val context: Context) {
                                 val roarRasp = (rng.nextDouble() * 2.0 - 1.0) * 0.22 * sin(PI * progress)
                                 (sin(phase1) * 0.52 + sin(phase2) * 0.26 + sin(phase3) * 0.14) * exp(-1.8 * progress) + roarRasp
                             }
-                            isDolphin -> {
-                                // Joyful whistling sweep + sonar clicks
-                                val chirp = basePitch * (1.0 + 0.55 * sin(2.0 * PI * 4.5 * t))
+                            isAquatic -> {
+                                val chirp = basePitch * (1.0 + 0.55 * sin(2.0 * PI * 4.2 * t))
                                 phase1 += 2.0 * PI * chirp / SAMPLE_RATE
                                 phase2 += 2.0 * PI * (chirp * 1.5) / SAMPLE_RATE
-                                val click = if ((i % (SAMPLE_RATE / 22)) < 45) 0.32 else 0.0
-                                (sin(phase1) * 0.65 + sin(phase2) * 0.22) * decay + click * (rng.nextDouble() * 2.0 - 1.0)
+                                val click = if ((i % (SAMPLE_RATE / 20)) < 45) 0.26 else 0.0
+                                (sin(phase1) * 0.62 + sin(phase2) * 0.24) * decay + click * (rng.nextDouble() * 2.0 - 1.0)
                             }
                             isVehicleOrRocket -> {
-                                // Engine revving / rocket ignition harmonic sweep
                                 val rev = if (entityId == "rocket") (0.75 + 1.15 * progress) else (0.85 + 0.75 * sin(PI * progress))
                                 val motor = basePitch * rev
                                 phase1 += 2.0 * PI * motor / SAMPLE_RATE
@@ -339,8 +434,7 @@ class SoundEngine(private val context: Context) {
                                 val exhaust = (rng.nextDouble() * 2.0 - 1.0) * (if (entityId == "rocket") 0.32 else 0.14)
                                 (sin(phase1) * 0.45 + sin(phase2) * 0.30 + sin(phase3) * 0.16) * exp(-1.7 * progress) + exhaust * exp(-1.5 * progress)
                             }
-                            isRobot -> {
-                                // Playful melodic robot arpeggio chirps
+                            entityId == "robot" -> {
                                 val step = (t * 9.0).toInt() % 4
                                 val f = basePitch * listOf(1.0, 1.5, 1.25, 2.0)[step]
                                 phase1 += 2.0 * PI * f / SAMPLE_RATE
@@ -348,7 +442,6 @@ class SoundEngine(private val context: Context) {
                                 (sin(phase1) * 0.65 + sin(phase2) * 0.22) * decay
                             }
                             else -> {
-                                // Panda gentle friendly call / Cosmic & Crystal harmonic chime
                                 val sweep = basePitch * (1.0 + 0.18 * sin(2.0 * PI * 3.5 * t))
                                 phase1 += 2.0 * PI * sweep / SAMPLE_RATE
                                 phase2 += 2.0 * PI * (sweep * 1.498) / SAMPLE_RATE

@@ -12,6 +12,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/**
+ * Magic Background Eraser + Saliency Segmentation Engine for 2D->3D Volumetric Cutouts.
+ * Combines 4-corner clustering, border-connected flood fill, Sobel edge protection,
+ * and 3x3 morphological alpha feathering for clean edges on Samsung Galaxy devices.
+ */
 object ImageCutoutEngine {
     private const val MAX_DIMENSION = 768
     private const val MAX_DATA_URI_BYTES = 4 * 1024 * 1024
@@ -27,7 +32,7 @@ object ImageCutoutEngine {
         strongCutout: Boolean,
         onProgress: (Float) -> Unit
     ): CutoutResult = withContext(Dispatchers.Default) {
-        onProgress(0.15f)
+        onProgress(0.12f)
         val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, boundsOpts)
         require(boundsOpts.outWidth > 0 && boundsOpts.outHeight > 0) { "Invalid image format" }
@@ -57,33 +62,36 @@ object ImageCutoutEngine {
             decoded
         }
 
-        onProgress(0.42f)
+        onProgress(0.32f)
         val w = working.width
         val h = working.height
-        val pixels = IntArray(w * h)
+        val total = w * h
+        val pixels = IntArray(total)
         working.getPixels(pixels, 0, w, 0, 0, w, h)
+        working.recycle()
 
-        // Build 4 corner/edge clusters
         val clusters = computeFourCornerClusters(pixels, w, h)
-        val baseThreshold = if (strongCutout) 68.0 else 48.0
-        val featherBand = if (strongCutout) 26.0 else 18.0
+        val baseThreshold = if (strongCutout) 74.0 else 52.0
+        val featherBand = if (strongCutout) 28.0 else 18.0
 
-        val outPixels = IntArray(w * h)
+        val alphaRaw = IntArray(total)
+        val isBgCandidate = BooleanArray(total)
         val cx = w * 0.5
         val cy = h * 0.5
-        val rx = max(1.0, w * 0.44)
-        val ry = max(1.0, h * 0.44)
+        val rx = max(1.0, w * 0.45)
+        val ry = max(1.0, h * 0.45)
 
         for (y in 0 until h) {
             if (y % 64 == 0) {
-                onProgress(0.42f + 0.38f * (y.toFloat() / h))
+                onProgress(0.32f + 0.30f * (y.toFloat() / h))
             }
             for (x in 0 until w) {
                 val idx = y * w + x
                 val px = pixels[idx]
                 val a = Color.alpha(px)
                 if (a < 16) {
-                    outPixels[idx] = Color.TRANSPARENT
+                    alphaRaw[idx] = 0
+                    isBgCandidate[idx] = true
                     continue
                 }
 
@@ -91,7 +99,6 @@ object ImageCutoutEngine {
                 val g = Color.green(px)
                 val b = Color.blue(px)
 
-                // Minimum color distance to the 4 edge clusters
                 var minDist = Double.MAX_VALUE
                 for (c in clusters) {
                     val dr = (r - c[0]).toDouble()
@@ -101,7 +108,6 @@ object ImageCutoutEngine {
                     if (dist < minDist) minDist = dist
                 }
 
-                // Local edge contrast saliency (neighbor difference)
                 val rightPx = if (x + 1 < w) pixels[idx + 1] else px
                 val downPx = if (y + 1 < h) pixels[idx + w] else px
                 val edgeEnergy = abs(r - Color.red(rightPx)) +
@@ -111,19 +117,18 @@ object ImageCutoutEngine {
                     abs(g - Color.green(downPx)) +
                     abs(b - Color.blue(downPx))
 
-                // Central saliency boost so central foreground subject stays intact in complex BGs
                 val nx = (x - cx) / rx
                 val ny = (y - cy) / ry
                 val radial = sqrt(nx * nx + ny * ny)
-                val centerBias = if (radial < 0.72) 18.0 else if (radial > 1.08) -18.0 else 0.0
+                val centerBias = if (radial < 0.68) 20.0 else if (radial > 1.05) -18.0 else 0.0
                 val saliencyBoost = if (strongCutout) {
-                    centerBias + min(22.0, edgeEnergy * 0.14)
+                    centerBias + min(24.0, edgeEnergy * 0.15)
                 } else {
-                    centerBias * 0.5 + min(14.0, edgeEnergy * 0.1)
+                    centerBias * 0.5 + min(14.0, edgeEnergy * 0.11)
                 }
 
                 val effectiveDist = minDist + saliencyBoost
-                val newAlpha = when {
+                val computedAlpha = when {
                     effectiveDist <= baseThreshold -> 0
                     effectiveDist >= baseThreshold + featherBand -> a
                     else -> {
@@ -131,15 +136,76 @@ object ImageCutoutEngine {
                         (a * t).toInt().coerceIn(0, 255)
                     }
                 }
-                outPixels[idx] = Color.argb(newAlpha, r, g, b)
+                alphaRaw[idx] = computedAlpha
+                isBgCandidate[idx] = effectiveDist <= baseThreshold + featherBand * 0.35 && edgeEnergy < 85
+            }
+        }
+
+        // Magic Eraser Step 2: Border-connected BFS flood-fill ensures isolated central spots stay intact
+        onProgress(0.68f)
+        val visitedBg = BooleanArray(total)
+        val queue = IntArray(total)
+        var head = 0
+        var tail = 0
+        fun enqueue(idx: Int) {
+            if (!visitedBg[idx] && isBgCandidate[idx]) {
+                visitedBg[idx] = true
+                queue[tail++] = idx
+            }
+        }
+        for (x in 0 until w) {
+            enqueue(x)
+            enqueue((h - 1) * w + x)
+        }
+        for (y in 0 until h) {
+            enqueue(y * w)
+            enqueue(y * w + (w - 1))
+        }
+        while (head < tail) {
+            val cur = queue[head++]
+            val cyPx = cur / w
+            val cxPx = cur % w
+            if (cxPx > 0) enqueue(cur - 1)
+            if (cxPx + 1 < w) enqueue(cur + 1)
+            if (cyPx > 0) enqueue(cur - w)
+            if (cyPx + 1 < h) enqueue(cur + w)
+        }
+
+        // Preserve non-border interior highlights unless alphaRaw is strictly 0
+        for (i in 0 until total) {
+            if (visitedBg[i]) {
+                alphaRaw[i] = 0
+            } else if (alphaRaw[i] < 180) {
+                alphaRaw[i] = max(alphaRaw[i], Color.alpha(pixels[i]))
+            }
+        }
+
+        // Magic Eraser Step 3: 3x3 morphological feathering to smooth silhouette boundary
+        onProgress(0.80f)
+        val outPixels = IntArray(total)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val idx = y * w + x
+                val px = pixels[idx]
+                val r = Color.red(px)
+                val g = Color.green(px)
+                val b = Color.blue(px)
+                val selfA = alphaRaw[idx]
+                val finalA = if (x in 1 until (w - 1) && y in 1 until (h - 1) && selfA in 1..245) {
+                    var sumA = selfA * 2
+                    sumA += alphaRaw[idx - 1] + alphaRaw[idx + 1] + alphaRaw[idx - w] + alphaRaw[idx + w]
+                    (sumA / 6).coerceIn(0, 255)
+                } else {
+                    selfA
+                }
+                outPixels[idx] = Color.argb(finalA, r, g, b)
             }
         }
 
         val cutoutBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         cutoutBmp.setPixels(outPixels, 0, w, 0, 0, w, h)
-        working.recycle()
 
-        onProgress(0.88f)
+        onProgress(0.90f)
         var finalBmp = cutoutBmp
         var pngBytes = compressPng(finalBmp)
         while (pngBytes.size > MAX_DATA_URI_BYTES && finalBmp.width > 128) {

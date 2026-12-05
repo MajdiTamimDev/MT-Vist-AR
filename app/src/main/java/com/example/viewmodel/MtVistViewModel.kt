@@ -17,6 +17,7 @@ import androidx.camera.view.PreviewView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AiVisionEngine
+import com.example.ar.ArSurfaceState
 import com.example.assets.AssetInspection
 import com.example.assets.ModelAssetInspector
 import com.example.assets.ObjToGlbConverter
@@ -43,6 +44,7 @@ import com.example.model.CameraControlsState
 import com.example.model.CatalogEntity
 import com.example.model.CategoryId
 import com.example.model.EntityAction
+import com.example.model.EntityEmotion
 import com.example.model.GalleryMediaItem
 import com.example.model.InteractiveItem
 import com.example.model.InteractiveItemGroup
@@ -99,6 +101,9 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
     private val _capabilities = MutableStateFlow(CoreRuntime.probeDeviceCapabilities(appContext))
     val capabilities: StateFlow<DeviceCapabilities> = _capabilities.asStateFlow()
 
+    private val _arSurfaceState = MutableStateFlow(ArSurfaceState())
+    val arSurfaceState: StateFlow<ArSurfaceState> = _arSurfaceState.asStateFlow()
+
     private val _showSplash = MutableStateFlow(true)
     val showSplash: StateFlow<Boolean> = _showSplash.asStateFlow()
 
@@ -125,6 +130,9 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _viewMode = MutableStateFlow(ViewMode.MODE_3D)
     val viewMode: StateFlow<ViewMode> = _viewMode.asStateFlow()
+
+    private val _emotionState = MutableStateFlow(EntityEmotion.CURIOUS)
+    val emotionState: StateFlow<EntityEmotion> = _emotionState.asStateFlow()
 
     private val _overlayConfig = MutableStateFlow(OverlayConfig())
     val overlayConfig: StateFlow<OverlayConfig> = _overlayConfig.asStateFlow()
@@ -168,7 +176,6 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
     private val _lastInspection = MutableStateFlow<AssetInspection?>(null)
     val lastInspection: StateFlow<AssetInspection?> = _lastInspection.asStateFlow()
 
-    // Photo Studio state
     private var editSession: ImageEditSession? = null
     private val _studioAdjustments = MutableStateFlow(ImageAdjustments())
     val studioAdjustments: StateFlow<ImageAdjustments> = _studioAdjustments.asStateFlow()
@@ -210,6 +217,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
     private var importJob: Job? = null
     private var recordingJob: Job? = null
     private var timelineJob: Job? = null
+    private var emotionResetJob: Job? = null
     private var lastRetryAction: (() -> Unit)? = null
     private var latestVrPose = Triple(0f, 0f, 0f)
 
@@ -305,6 +313,18 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         wv.post { wv.evaluateJavascript(js, null) }
     }
 
+    fun onArSurfaceStateChanged(surfaceState: ArSurfaceState) {
+        _arSurfaceState.value = surfaceState
+        if (_viewMode.value == ViewMode.AR || _viewMode.value == ViewMode.MODE_4D) {
+            webView?.post {
+                webView?.evaluateJavascript(
+                    "window.mtSetArSurfacePose && window.mtSetArSurfacePose(${surfaceState.horizonPitchRad}, ${surfaceState.horizonRollRad}, ${surfaceState.groundOffsetY});",
+                    null
+                )
+            }
+        }
+    }
+
     fun navigateToTab(tab: MainTab) {
         when (tab) {
             MainTab.HOME -> {
@@ -330,7 +350,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
             MainTab.RECORD -> {
                 setViewMode(ViewMode.AR)
                 _currentTab.value = MainTab.VIEW_3D
-                toggleRecording()
+                toggleRecording(withAudio = false)
             }
             MainTab.GALLERY -> {
                 refreshGallery()
@@ -371,10 +391,6 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         _focusMode.value = !_focusMode.value
     }
 
-    fun setFocusMode(enabled: Boolean) {
-        _focusMode.value = enabled
-    }
-
     fun setModesSheetVisible(visible: Boolean) {
         _showModesSheet.value = visible
         if (visible) {
@@ -409,6 +425,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectEntity(entity: CatalogEntity, openViewport: Boolean = true) {
         _selectedEntity.value = entity
+        setEmotion(EntityEmotion.CURIOUS, autoResetMs = 0L)
         if (openViewport) {
             _currentTab.value = MainTab.VIEW_3D
         }
@@ -517,15 +534,6 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun cycleQuickOrientation() {
-        val next = when (settings.value.orientation) {
-            OrientationPref.AUTO -> OrientationPref.LANDSCAPE
-            OrientationPref.LANDSCAPE -> OrientationPref.PORTRAIT
-            OrientationPref.PORTRAIT -> OrientationPref.AUTO
-        }
-        setOrientation(next)
-    }
-
     fun setOrientation(pref: OrientationPref) {
         viewModelScope.launch { settingsRepo.setOrientation(pref) }
     }
@@ -585,6 +593,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun resetViewport() {
+        setEmotion(EntityEmotion.CURIOUS, 0L)
         webView?.post { webView?.evaluateJavascript("window.mtResetView();", null) }
         vibrateLight()
     }
@@ -600,12 +609,51 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         _selectedItemGroup.value = item.group
     }
 
+    private fun setEmotion(emotion: EntityEmotion, autoResetMs: Long = 2600L) {
+        _emotionState.value = emotion
+        emotionResetJob?.cancel()
+        if (autoResetMs > 0L && emotion != EntityEmotion.CURIOUS) {
+            emotionResetJob = viewModelScope.launch {
+                delay(autoResetMs)
+                _emotionState.value = EntityEmotion.CURIOUS
+            }
+        }
+    }
+
+    fun onEntityTappedTickle() {
+        val entity = _selectedEntity.value
+        val strings = AppStrings.get(settings.value.language)
+        soundEngine.playEntitySound(entity.id, EntityAction.TICKLE, settings.value.soundEnabled)
+        vibrateLight()
+        setEmotion(EntityEmotion.HAPPY)
+        _activeReactionBadge.value = strings.tickle
+        viewModelScope.launch {
+            delay(1800L)
+            if (_activeReactionBadge.value == strings.tickle) {
+                _activeReactionBadge.value = null
+            }
+        }
+    }
+
     fun triggerAction(action: EntityAction) {
         val entity = _selectedEntity.value
         val item = _selectedItem.value
         val strings = AppStrings.get(settings.value.language)
         soundEngine.playEntitySound(entity.id, action, settings.value.soundEnabled)
         vibrateLight()
+
+        when (action) {
+            EntityAction.EAT, EntityAction.DRINK -> {
+                viewModelScope.launch {
+                    delay(820L)
+                    setEmotion(EntityEmotion.GRATEFUL, 2800L)
+                }
+            }
+            EntityAction.TICKLE -> setEmotion(EntityEmotion.HAPPY, 2600L)
+            EntityAction.SHAKE -> setEmotion(EntityEmotion.DIZZY_SAD, 2400L)
+            EntityAction.LISTEN -> setEmotion(EntityEmotion.EXCITED, 2000L)
+            EntityAction.BASE -> setEmotion(EntityEmotion.CURIOUS, 0L)
+        }
 
         val label = when (action) {
             EntityAction.EAT -> "${item.localizedName(settings.value.language)} - ${strings.feed}"
@@ -626,11 +674,10 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         val safeLabel = JSONObject.quote(item.localizedName(AppLanguage.EN))
         val safeColor = JSONObject.quote(item.colorHex)
         val safeId = JSONObject.quote(item.id)
-        val safePhoto = JSONObject.quote(item.photoAssetPath ?: "")
         _showInteractSheet.value = false
         webView?.post {
             webView?.evaluateJavascript(
-                "window.mtTriggerAction('${action.suffix}', $safeId, $safeLabel, $safeColor, $safePhoto);",
+                "window.mtTriggerAction('${action.suffix}', $safeId, $safeLabel, $safeColor);",
                 null
             )
         }
@@ -641,8 +688,12 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         webView?.post {
             webView?.evaluateJavascript("window.mtApplySensorImpulse($ax, $ay, $az);", null)
         }
-        if (magnitude > 9.5f) {
+        if (magnitude > 10.2f) {
             val pan = (ax / 12f).coerceIn(-1f, 1f)
+            setEmotion(EntityEmotion.DIZZY_SAD, 2400L)
+            webView?.post {
+                webView?.evaluateJavascript("window.mtTriggerEmotion && window.mtTriggerEmotion('dizzy_sad');", null)
+            }
             soundEngine.playEntitySound(
                 _selectedEntity.value.id,
                 EntityAction.SHAKE,
@@ -690,6 +741,18 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun resolveCachedGlbUri(entityId: String): String? {
+        val localFile = File(appContext.filesDir, "models/$entityId.glb")
+        if (localFile.isFile && localFile.length() > 16L) {
+            return "file://${localFile.absolutePath}"
+        }
+        return runCatching {
+            appContext.assets.list("models")?.contains("$entityId.glb") == true
+        }.getOrDefault(false).let { existsInAssets ->
+            if (existsInAssets) "file:///android_asset/models/$entityId.glb" else null
+        }
+    }
+
     private fun pushEntityToWebView(entity: CatalogEntity) {
         val json = entityToJson(entity)
         webView?.post {
@@ -699,6 +762,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun entityToJson(entity: CatalogEntity): String {
         val ext = entity.remoteUrl?.substringAfterLast('.', "")?.lowercase() ?: "glb"
+        val cachedGlb = resolveCachedGlbUri(entity.id)
         return JSONObject().apply {
             put("id", entity.id)
             put("modelType", entity.modelType)
@@ -709,11 +773,11 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
             put("photoAssetPath", entity.photoAssetPath ?: JSONObject.NULL)
             put("remoteUrl", entity.remoteUrl ?: JSONObject.NULL)
             put("localDataUri", entity.localDataUri ?: JSONObject.NULL)
+            put("localGlbAssetPath", cachedGlb ?: JSONObject.NULL)
             put("fileExt", ext)
         }.toString()
     }
 
-    // Photo Studio functions
     fun loadPhotoIntoStudio(uri: Uri) {
         viewModelScope.launch {
             try {
@@ -816,7 +880,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                 val rawOut = ByteArrayOutputStream()
                 bmp.compress(Bitmap.CompressFormat.PNG, 95, rawOut)
                 processImportedBytes(rawOut.toByteArray(), "studio_relief.png", isImage = true, remoteUrl = null)
-                AppLogger.info("ReliefExporter", "Exported OBJ (${exported.vertices} verts) + GLB (${glb.length()} bytes)")
+                AppLogger.info("ReliefExporter", "Exported double-sided OBJ (${exported.vertices} verts) + GLB (${glb.length()} bytes)")
             } catch (e: Exception) {
                 _processModal.value = ProcessModalState(
                     visible = true,
@@ -836,7 +900,6 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         _studioPreviewBitmap.value = rendered
     }
 
-    // Project Library functions
     fun saveCurrentSceneAsProject(name: String) {
         val strings = AppStrings.get(settings.value.language)
         val project = SceneProject(
@@ -1001,12 +1064,13 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                 message = strings.loadingProcessing
             )
             try {
-                val bytes = withContext(Dispatchers.IO) {
+                val (bytes, contentType) = withContext(Dispatchers.IO) {
                     val req = Request.Builder().url(trimmed).build()
                     httpClient.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) {
                             throw IllegalStateException("HTTP ${resp.code}: ${resp.message}")
                         }
+                        val cType = resp.header("Content-Type").orEmpty()
                         val body = resp.body ?: throw IllegalStateException("Empty HTTP body")
                         val total = body.contentLength()
                         val out = ByteArrayOutputStream()
@@ -1025,11 +1089,12 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                                 }
                             }
                         }
-                        out.toByteArray()
+                        Pair(out.toByteArray(), cType)
                     }
                 }
                 val fileName = trimmed.substringBefore('?').substringAfterLast('/', "model.glb")
-                val isImg = fileName.endsWith(".png", true) ||
+                val isImg = contentType.startsWith("image/", ignoreCase = true) ||
+                    fileName.endsWith(".png", true) ||
                     fileName.endsWith(".jpg", true) ||
                     fileName.endsWith(".jpeg", true) ||
                     fileName.endsWith(".webp", true)
@@ -1074,9 +1139,9 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                 nameAr = "مجسم صورة 3D",
                 nameEn = fileName.substringBeforeLast('.').take(18),
                 nameFr = fileName.substringBeforeLast('.').take(18),
-                factAr = "مجسم نحتي ثلاثي الأبعاد مُنشأ تلقائياً بعزل 4 عناقد حواف من صورتك.",
-                factEn = "Sculpted 3D relief extruded from your cutout photo via 4-corner clustering.",
-                factFr = "Relief 3D sculpté automatiquement depuis votre photo détourée.",
+                factAr = "مجسم نحتي ثلاثي الأبعاد مُنشأ تلقائياً بممحاة الخلفية السحرية.",
+                factEn = "Volumetric double-sided 3D relief sculpted via Magic Background Eraser.",
+                factFr = "Relief 3D volumétrique sculpté par gomme magique.",
                 mass = 1.1f,
                 modelType = "photo_relief",
                 primaryColorHex = "#38BDF8",
@@ -1084,7 +1149,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                 source = "photo-ar",
                 remoteUrl = remoteUrl,
                 localDataUri = cutout.dataUri,
-                inspectionSummary = "2D->3D Cutout ${cutout.width}x${cutout.height}"
+                inspectionSummary = "2D->3D Magic Cutout ${cutout.width}x${cutout.height}"
             )
             soundEngine.ensureCustomEntitySounds(customEntity.id, customEntity.mass)
             _entities.value = listOf(customEntity) + _entities.value
@@ -1095,7 +1160,6 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
                 throw IllegalArgumentException("Unsupported 3D format: .$ext")
             }
 
-            // Inspect structural validity via ModelAssetInspector and auto-upgrade OBJ -> GLB 2.0
             val tempFile = File(appContext.cacheDir, "inspect_${System.currentTimeMillis()}.$ext")
             var effectiveBytes = bytes
             var effectiveExt = ext
@@ -1203,20 +1267,20 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun toggleRecording() {
+    fun toggleRecording(withAudio: Boolean = false) {
         if (_isRecording.value) {
             stopVideoRecording()
         } else {
-            startVideoRecording()
+            startVideoRecording(withAudio = withAudio)
         }
     }
 
-    private fun startVideoRecording() {
+    private fun startVideoRecording(withAudio: Boolean) {
         val wv = webView ?: return
         val w = wv.width.coerceAtLeast(320)
         val h = wv.height.coerceAtLeast(320)
         val tempFile = File(appContext.cacheDir, "mt_rec_${System.currentTimeMillis()}.mp4")
-        if (!videoRecorder.start(tempFile, w, h)) return
+        if (!videoRecorder.start(tempFile, w, h, withAudio = withAudio)) return
 
         _isRecording.value = true
         _recordingSeconds.value = 0
@@ -1386,6 +1450,7 @@ class MtVistViewModel(application: Application) : AndroidViewModel(application) 
         soundEngine.release()
         timelineJob?.cancel()
         recordingJob?.cancel()
+        emotionResetJob?.cancel()
         videoRecorder.stop()
     }
 }

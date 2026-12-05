@@ -45,10 +45,10 @@ enum class MainTab {
 
 enum class CategoryId {
     ANIMALS,
+    BIRDS,
+    MARINE,
     DINOSAURS,
-    OBJECTS,
     VEHICLES,
-    SPACE,
     MORE
 }
 
@@ -65,6 +65,14 @@ enum class EntityAction(val suffix: String) {
     SHAKE("shake"),
     TICKLE("tickle"),
     LISTEN("listen")
+}
+
+enum class EntityEmotion(val jsName: String) {
+    CURIOUS("curious"),
+    GRATEFUL("grateful"),
+    HAPPY("happy"),
+    DIZZY_SAD("dizzy_sad"),
+    EXCITED("excited")
 }
 
 data class InteractiveItem(
@@ -98,7 +106,7 @@ data class CatalogEntity(
     val modelType: String,
     val primaryColorHex: String,
     val accentColorHex: String,
-    val source: String = "photoreal",
+    val source: String = "articulated3d",
     val photoAssetPath: String? = null,
     val remoteUrl: String? = null,
     val localDataUri: String? = null,
@@ -176,5 +184,5 @@ data class AppSettings(
     val darkTheme: Boolean = true,
     val ipdMeters: Float = 0.064f,
     val quality: RenderQuality = RenderQuality.HIGH,
-    val favoriteIds: Set<String> = setOf("panda", "trex", "earth")
+    val favoriteIds: Set<String> = setOf("duck", "panda", "trex", "earth")
 )

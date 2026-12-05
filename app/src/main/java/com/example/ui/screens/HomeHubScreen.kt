@@ -81,10 +81,10 @@ fun HomeHubScreen(
 ) {
     val tiles = listOf(
         CategoryTileSpec(CategoryId.ANIMALS, "3D", CyanNeon, R.drawable.photo_cat_animals),
+        CategoryTileSpec(CategoryId.BIRDS, "AR", GoldAccent, R.drawable.photo_cat_objects),
+        CategoryTileSpec(CategoryId.MARINE, "3D+", ElectricBlue, R.drawable.photo_cat_space),
         CategoryTileSpec(CategoryId.DINOSAURS, "4D", EmeraldNeon, R.drawable.photo_cat_dinosaurs),
-        CategoryTileSpec(CategoryId.OBJECTS, "3D+", GoldAccent, R.drawable.photo_cat_objects),
-        CategoryTileSpec(CategoryId.VEHICLES, "AR", ElectricBlue, R.drawable.photo_cat_vehicles),
-        CategoryTileSpec(CategoryId.SPACE, "VR", PurpleNeon, R.drawable.photo_cat_space),
+        CategoryTileSpec(CategoryId.VEHICLES, "VR", PurpleNeon, R.drawable.photo_cat_vehicles),
         CategoryTileSpec(CategoryId.MORE, "2D→3D", RoyalIndigo, R.drawable.photo_cat_more)
     )
 
@@ -106,7 +106,6 @@ fun HomeHubScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Element 1: Brand Title & Slogan
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = strings.appName,
@@ -125,7 +124,6 @@ fun HomeHubScreen(
                 )
             }
 
-            // Element 2: Active Mode & Entity Indicator Pill (1-tap resume scene)
             Surface(
                 color = DeepSpaceBg.copy(alpha = 0.58f),
                 shape = RoundedCornerShape(12.dp),
@@ -155,7 +153,6 @@ fun HomeHubScreen(
                 }
             }
 
-            // Element 3: Unified Settings Button
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier
@@ -174,7 +171,6 @@ fun HomeHubScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Fixed Non-Scrolling Responsive Category Grid (2x3 Portrait / 3x2 Landscape)
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)

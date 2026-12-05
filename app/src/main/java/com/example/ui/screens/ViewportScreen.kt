@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -61,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,10 +77,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.ar.ArSurfaceState
 import com.example.localization.LocalizedStrings
 import com.example.model.AppLanguage
 import com.example.model.CameraControlsState
 import com.example.model.CatalogEntity
+import com.example.model.EntityEmotion
 import com.example.model.ViewMode
 import com.example.ui.components.PhotoAssetThumb
 import com.example.ui.theme.AmberGlow
@@ -98,6 +102,8 @@ import com.example.ui.theme.TopBarHorizontalGradient
 fun ViewportScreen(
     selectedEntity: CatalogEntity,
     viewMode: ViewMode,
+    emotionState: EntityEmotion,
+    arSurfaceState: ArSurfaceState,
     language: AppLanguage,
     cameraZoom: Float,
     cameraControls: CameraControlsState,
@@ -110,6 +116,7 @@ fun ViewportScreen(
     onOpenModes: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleFocusMode: () -> Unit,
+    onEntityTappedTickle: () -> Unit,
     onAttachRefs: (WebView?, PreviewView?) -> Unit,
     onWebReady: () -> Unit,
     onSyncViewport: (Int, Int) -> Unit,
@@ -122,6 +129,7 @@ fun ViewportScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val useCamera = viewMode == ViewMode.AR || viewMode == ViewMode.MODE_4D
+    val currentTickleCallback by rememberUpdatedState(onEntityTappedTickle)
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -212,7 +220,7 @@ fun ViewportScreen(
             )
         }
 
-        // Layer 2: Transparent Hardware-Accelerated Three.js WebView (Touch Orbit + Pinch Zoom)
+        // Layer 2: Hardware-Accelerated Transparent Three.js WebView (Drag Orbit + Pinch Zoom + Tap-to-Tickle)
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -220,6 +228,7 @@ fun ViewportScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     setBackgroundColor(AndroidColor.TRANSPARENT)
                     settings.apply {
                         javaScriptEnabled = true
@@ -236,6 +245,9 @@ fun ViewportScreen(
                         object {
                             @JavascriptInterface fun onModelReady(id: String) = Unit
                             @JavascriptInterface fun onModelError(msg: String) = Unit
+                            @JavascriptInterface fun onEntityTappedTickle() {
+                                post { currentTickleCallback() }
+                            }
                         },
                         "MtBridge"
                     )
@@ -280,7 +292,7 @@ fun ViewportScreen(
             }
         }
 
-        // Layer 3: Compact 3-Element Top Bar (Home | Status & Mode Pill | Unified Settings)
+        // Layer 3: Compact 3-Element Top Bar (Home | Status + Emotion + ARCore Pill | Unified Settings)
         AnimatedVisibility(
             visible = !focusMode,
             enter = fadeIn() + slideInVertically { -it },
@@ -313,9 +325,9 @@ fun ViewportScreen(
                     Icon(Icons.Default.Home, contentDescription = strings.home, tint = CyanNeon)
                 }
 
-                // Element 2: Status / Active Mode & Entity Indicator Pill
+                // Element 2: Status / Emotion / Active Mode Indicator Pill
                 Surface(
-                    color = DeepSpaceBg.copy(alpha = 0.55f),
+                    color = DeepSpaceBg.copy(alpha = 0.58f),
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.55f)),
                     modifier = Modifier
@@ -347,13 +359,18 @@ fun ViewportScreen(
                             val sub = when {
                                 isRecording -> "REC ${recordingSeconds}s"
                                 activeReactionBadge != null -> activeReactionBadge
-                                else -> "${strings.massLabel}: ${selectedEntity.mass}kg"
+                                emotionState != EntityEmotion.CURIOUS -> strings.emotionTitle(emotionState)
+                                useCamera -> arSurfaceState.statusLabel
+                                else -> strings.emotionTitle(emotionState)
                             }
                             Text(
                                 text = sub,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = when {
                                     isRecording -> CoralDanger
+                                    emotionState == EntityEmotion.DIZZY_SAD -> AmberGlow
+                                    emotionState == EntityEmotion.GRATEFUL -> EmeraldNeon
+                                    emotionState == EntityEmotion.HAPPY -> GoldAccent
                                     activeReactionBadge != null -> EmeraldNeon
                                     else -> CyanNeon
                                 },

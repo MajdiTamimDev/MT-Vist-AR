@@ -63,10 +63,9 @@
   const stage = document.getElementById('stage');
   const vrLensMask = document.getElementById('vr-lens-mask');
 
-  // Core Three.js state
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.1, 120);
-  camera.position.set(0, 1.45, 4.3);
+  camera.position.set(0, 1.45, 4.15);
 
   const stereoCamera = new THREE.StereoCamera();
   stereoCamera.eyeSep = 0.064;
@@ -88,35 +87,35 @@
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.minDistance = 1.8;
+  controls.minDistance = 1.65;
   controls.maxDistance = 10.5;
   controls.target.set(0, 0.72, 0);
 
-  // Lighting
-  const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 1.15);
+  // Studio PBR Lighting for Galaxy A56 Super AMOLED
+  const hemiLight = new THREE.HemisphereLight(0xcce7ff, 0x0f172a, 1.25);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
-  keyLight.position.set(3.5, 6.0, 4.5);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.48);
+  keyLight.position.set(3.5, 6.2, 4.8);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   scene.add(keyLight);
 
-  const rimLight = new THREE.PointLight(0x38bdf8, 1.8, 14);
-  rimLight.position.set(-3.0, 2.5, -2.5);
+  const rimLight = new THREE.PointLight(0x38bdf8, 1.85, 16);
+  rimLight.position.set(-3.2, 2.6, -2.5);
   scene.add(rimLight);
 
-  const warmRim = new THREE.PointLight(0xfbbf24, 1.1, 12);
-  warmRim.position.set(3.0, 1.8, -2.2);
+  const warmRim = new THREE.PointLight(0xfbbf24, 1.15, 14);
+  warmRim.position.set(3.2, 1.9, -2.4);
   scene.add(warmRim);
 
-  // Backdrop Space Starfield (never random floating foreground spheres)
+  // Far background starfield only (VR / 3D+)
   const starGroup = new THREE.Group();
   (function buildStarfield() {
-    const count = 260;
+    const count = 240;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = 22 + Math.random() * 24;
+      const r = 24 + Math.random() * 24;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
@@ -130,80 +129,72 @@
   })();
   scene.add(starGroup);
 
-  // Neon Grid
   const neonGrid = new THREE.GridHelper(10, 16, 0x38bdf8, 0x1d4ed8);
   neonGrid.material.transparent = true;
-  neonGrid.material.opacity = 0.25;
+  neonGrid.material.opacity = 0.24;
   neonGrid.position.y = -0.02;
   scene.add(neonGrid);
 
-  // Holographic Ring Platform for AR & 4D
+  // Minimal non-box AR ground locator ring (thin ring directly beneath entity, no vertical frame/card)
   const holoRingGroup = new THREE.Group();
-  const holoOuterMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
-  const holoInnerMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
-  const holoGoldMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+  const holoOuterMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
+  const holoInnerMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+  const holoGoldMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.68 });
 
-  const outerRing = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.24, 64), holoOuterMat);
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.15, 64), holoOuterMat);
   outerRing.rotation.x = -Math.PI / 2;
   holoRingGroup.add(outerRing);
 
-  const midRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 0.90, 64), holoInnerMat);
+  const midRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.81, 64), holoInnerMat);
   midRing.rotation.x = -Math.PI / 2;
-  midRing.position.y = 0.01;
+  midRing.position.y = 0.008;
   holoRingGroup.add(midRing);
 
-  const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.52, 48), holoGoldMat);
+  const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.45, 48), holoGoldMat);
   innerRing.rotation.x = -Math.PI / 2;
-  innerRing.position.y = 0.015;
+  innerRing.position.y = 0.012;
   holoRingGroup.add(innerRing);
 
-  // Reticle ticks around ring
   const tickGroup = new THREE.Group();
   for (let i = 0; i < 12; i++) {
     const angle = (i / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.015, 0.14), holoOuterMat);
-    tick.position.set(Math.cos(angle) * 1.30, 0.01, Math.sin(angle) * 1.30);
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.01, 0.11), holoOuterMat);
+    tick.position.set(Math.cos(angle) * 1.22, 0.008, Math.sin(angle) * 1.22);
     tick.rotation.y = -angle + Math.PI / 2;
     tickGroup.add(tick);
   }
   holoRingGroup.add(tickGroup);
-
-  const glowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(1.15, 48),
-    new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
-  );
-  glowDisc.rotation.x = -Math.PI / 2;
-  glowDisc.position.y = -0.005;
-  holoRingGroup.add(glowDisc);
   scene.add(holoRingGroup);
 
-  // Floor shadow receiver
   const shadowFloor = new THREE.Mesh(
-    new THREE.CircleGeometry(1.6, 40),
-    new THREE.ShadowMaterial({ opacity: 0.35 })
+    new THREE.CircleGeometry(1.65, 40),
+    new THREE.ShadowMaterial({ opacity: 0.36 })
   );
   shadowFloor.rotation.x = -Math.PI / 2;
   shadowFloor.receiveShadow = true;
   scene.add(shadowFloor);
 
-  // Root container for Newton physics + loaded entity
+  // ARCore / IMU ground anchor + Physics anchor
+  const arSurfaceAnchor = new THREE.Group();
+  scene.add(arSurfaceAnchor);
   const physicsAnchor = new THREE.Group();
-  scene.add(physicsAnchor);
+  arSurfaceAnchor.add(physicsAnchor);
 
   let _entity = {
-    id: 'panda',
-    modelType: 'panda',
-    source: 'photoreal',
-    photoAssetPath: 'photos/entity_panda.jpg',
-    mass: 1.15,
+    id: 'duck',
+    modelType: 'duck',
+    source: 'articulated3d',
+    photoAssetPath: null,
+    mass: 0.85,
     primaryColor: '#F8FAFC',
-    accentColor: '#1E293B',
+    accentColor: '#10B981',
     remoteUrl: null,
     localDataUri: null,
+    localGlbAssetPath: null,
     fileExt: null
   };
-  let _entityMass = 1.15;
-  let _viewMode = '3d'; // '3d', 'vr', '4d', 'ar', '3d_plus'
+  let _entityMass = 0.85;
+  let _viewMode = '3d';
   let _qualityPixelRatio = 2.0;
   let _overlayCfg = {
     holographicRing: true,
@@ -217,98 +208,310 @@
   let entityRoot = null;
   let headNode = null;
   let jawNode = null;
+  let tailNode = null;
   let wingOrLimbNodes = [];
   let spinNodes = [];
+  let eyeNodes = [];
   let animationMixer = null;
 
-  // Newton physics state
   const phys = {
     pos: new THREE.Vector3(),
     vel: new THREE.Vector3(),
     ang: new THREE.Vector3(),
     angVel: new THREE.Vector3(),
     headTiltAdd: 0,
-    headTiltVel: 0,
     tickleTimer: 0,
-    shakeTimer: 0
+    shakeTimer: 0,
+    emotion: 'curious',
+    emotionTimer: 0
   };
 
-  // Active feeding/drinking projectile state
+  const arPose = { pitch: 0, roll: 0, groundY: 0 };
   let activeItemMesh = null;
   let itemAnim = null;
-
   let _materialStyle = { scale: 1.0, roughness: 0.40, metallic: 0.15, tintHex: '#FFFFFF' };
   let _vrState = { yaw: 0, pitch: 0, roll: 0, ipd: 0.064, barrel: true, active: false };
   let _timelineState = { timeSec: 0, isPlaying: true, speed: 1.0 };
 
-  function makeVectorPropBadge(itemId, colorHex) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 256, 256);
-
-    const accent = colorHex || '#38BDF8';
-    const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 114);
-    grad.addColorStop(0, accent + '88');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(128, 128, 114, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.arc(128, 128, 72, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = 'bold 46px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const tag = String(itemId || 'ACT').slice(0, 3).toUpperCase();
-    ctx.fillText(tag, 128, 130);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.needsUpdate = true;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-    const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(0.52, 0.52, 0.52);
-    return sprite;
+  // Reusable capsule helper compatible with Three.js r128-r134 (no CapsuleGeometry dependency)
+  function makeCapsule(radius, length, mat, radialSegs) {
+    const g = new THREE.Group();
+    const rs = radialSegs || 16;
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.94, length, rs), mat);
+    const topCap = new THREE.Mesh(new THREE.SphereGeometry(radius, rs, 12), mat);
+    topCap.position.y = length * 0.5;
+    const botCap = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.94, rs, 12), mat);
+    botCap.position.y = -length * 0.5;
+    g.add(cyl, topCap, botCap);
+    return g;
   }
 
-  function buildInteractive3DProp(itemId, label, colorHex, photoPath) {
-    const group = new THREE.Group();
-    const col = new THREE.Color(colorHex || '#38BDF8');
+  // Procedural textured PBR materials (zero flat plastic!)
+  function makePatternTexture(kind, primaryHex, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = primaryHex || '#F8FAFC';
+    ctx.fillRect(0, 0, 256, 256);
 
-    const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.24, 0.024, 14, 36),
-      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.6 })
-    );
-    group.add(rim);
-
-    if (photoPath) {
-      const texLoader = new THREE.TextureLoader();
-      const tex = texLoader.load(photoPath);
-      tex.encoding = THREE.sRGBEncoding;
-      const discMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-      const frontDisc = new THREE.Mesh(new THREE.CircleGeometry(0.225, 32), discMat);
-      frontDisc.position.z = 0.012;
-      const backDisc = new THREE.Mesh(new THREE.CircleGeometry(0.225, 32), discMat);
-      backDisc.rotation.y = Math.PI;
-      backDisc.position.z = -0.012;
-      group.add(frontDisc, backDisc);
+    if (kind === 'tiger') {
+      ctx.fillStyle = accentHex || '#111827';
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        const y = i * 22;
+        ctx.moveTo(0, y);
+        ctx.quadraticCurveTo(96, y + 18, 256, y + 4);
+        ctx.lineTo(256, y + 13);
+        ctx.quadraticCurveTo(96, y + 26, 0, y + 9);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (kind === 'cheetah') {
+      ctx.fillStyle = accentHex || '#1E293B';
+      for (let i = 0; i < 55; i++) {
+        const x = (i * 47) % 240 + 8;
+        const y = (i * 89) % 240 + 8;
+        ctx.beginPath();
+        ctx.arc(x, y, 5 + (i % 4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'turtle' || kind === 'crocodile') {
+      ctx.fillStyle = accentHex || '#F59E0B';
+      ctx.strokeStyle = '#064E3B';
+      ctx.lineWidth = 4;
+      for (let row = 0; row < 6; row++) {
+        for (let col = 0; col < 6; col++) {
+          const x = col * 44 + (row % 2) * 22;
+          const y = row * 44;
+          ctx.fillRect(x + 4, y + 4, 34, 34);
+          ctx.strokeRect(x + 2, y + 2, 38, 38);
+        }
+      }
+    } else if (kind === 'snake') {
+      ctx.strokeStyle = accentHex || '#FACC15';
+      ctx.lineWidth = 3;
+      for (let row = 0; row < 10; row++) {
+        for (let col = 0; col < 10; col++) {
+          const x = col * 26 + (row % 2) * 13;
+          const y = row * 26;
+          ctx.beginPath();
+          ctx.moveTo(x, y - 10);
+          ctx.lineTo(x + 11, y);
+          ctx.lineTo(x, y + 10);
+          ctx.lineTo(x - 11, y);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+    } else if (kind === 'lettuce') {
+      const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
+      grad.addColorStop(0, '#BBF7D0');
+      grad.addColorStop(0.5, '#22C55E');
+      grad.addColorStop(1, '#15803D');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(220,252,231,0.55)';
+      ctx.lineWidth = 4;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(128, 256);
+        ctx.quadraticCurveTo(128 + i * 28, 140, 128 + i * 44, 16);
+        ctx.stroke();
+      }
     } else {
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 20, 16),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.3 })
-      );
-      group.add(core);
-      const sprite = makeVectorPropBadge(itemId, colorHex);
-      sprite.position.set(0, 0.32, 0);
-      group.add(sprite);
+      // Subtle organic fur / feather micro-grain
+      for (let i = 0; i < 140; i++) {
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+        ctx.fillRect((i * 37) % 256, (i * 71) % 256, 6, 3);
+      }
     }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function addExpressiveEyes(parent, eyePosList, irisHex) {
+    const scleraMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: irisHex || 0x0f172a, roughness: 0.08, metalness: 0.1 });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    eyePosList.forEach((ep) => {
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(ep[0], ep[1], ep[2]);
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(ep[3] || 0.055, 16, 14), scleraMat);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry((ep[3] || 0.055) * 0.62, 14, 12), pupilMat);
+      pupil.position.z = (ep[3] || 0.055) * 0.56;
+      const glint = new THREE.Mesh(new THREE.SphereGeometry((ep[3] || 0.055) * 0.22, 8, 8), glintMat);
+      glint.position.set((ep[3] || 0.055) * 0.24, (ep[3] || 0.055) * 0.24, (ep[3] || 0.055) * 0.96);
+      eyeGroup.add(sclera, pupil, glint);
+      parent.add(eyeGroup);
+      eyeNodes.push(eyeGroup);
+    });
+  }
+
+  // Real 3D Sculpted Food, Drink & Interactive Items (ZERO 2D discs or text badges!)
+  function buildInteractive3DProp(itemId, colorHex) {
+    const group = new THREE.Group();
+    const col = new THREE.Color(colorHex || '#22C55E');
+
+    if (itemId === 'lettuce') {
+      // Genuine 3D sculpted layered Lettuce head with ruffled outer leaves & crisp inner heart
+      const leafTex = makePatternTexture('lettuce', '#22C55E', '#BBF7D0');
+      const outerLeafMat = new THREE.MeshStandardMaterial({ map: leafTex, color: 0x4ade80, roughness: 0.45, side: THREE.DoubleSide });
+      const innerHeartMat = new THREE.MeshStandardMaterial({ color: 0xbbf7d0, roughness: 0.35 });
+
+      const heart = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), innerHeartMat);
+      heart.scale.set(1.0, 1.15, 1.0);
+      group.add(heart);
+
+      // 8 sculpted cupped leaves arranged in 2 concentric rosettes with ruffled sine edges
+      for (let ring = 0; ring < 2; ring++) {
+        const count = ring === 0 ? 4 : 6;
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + ring * 0.45;
+          const leafGeo = new THREE.SphereGeometry(0.145 + ring * 0.035, 18, 14, 0, Math.PI * 1.15, 0.15, Math.PI * 0.72);
+          const pos = leafGeo.attributes.position;
+          for (let v = 0; v < pos.count; v++) {
+            const px = pos.getX(v);
+            const py = pos.getY(v);
+            const pz = pos.getZ(v);
+            const ruffle = Math.sin(py * 24.0 + i) * 0.016;
+            pos.setXYZ(v, px + ruffle, py, pz + ruffle * 0.8);
+          }
+          leafGeo.computeVertexNormals();
+          const leaf = new THREE.Mesh(leafGeo, outerLeafMat);
+          leaf.rotation.y = angle;
+          leaf.rotation.x = 0.22 + ring * 0.18;
+          leaf.position.y = -0.02 + ring * 0.015;
+          group.add(leaf);
+        }
+      }
+      group.scale.setScalar(1.25);
+      return group;
+    }
+
+    if (itemId === 'apple') {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16;
+        const a = u * Math.PI;
+        const r = Math.sin(a) * (0.17 - 0.03 * Math.cos(2 * a));
+        const y = -Math.cos(a) * 0.16 + (u < 0.15 || u > 0.85 ? 0.03 : 0);
+        pts.push(new THREE.Vector2(Math.max(0.004, r), y));
+      }
+      const appleMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.22, metalness: 0.05 });
+      const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), appleMat);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.09, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      stem.position.y = 0.17;
+      stem.rotation.z = 0.22;
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+      leaf.scale.set(1.4, 0.25, 0.7);
+      leaf.position.set(0.045, 0.19, 0);
+      leaf.rotation.z = 0.4;
+      group.add(body, stem, leaf);
+      return group;
+    }
+
+    if (itemId === 'carrot') {
+      const root = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.34, 18),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 })
+      );
+      root.rotation.x = Math.PI;
+      group.add(root);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 });
+      for (let i = 0; i < 4; i++) {
+        const frond = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.018, 0.13, 8), leafMat);
+        frond.position.set(Math.cos(i * 1.57) * 0.025, 0.20, Math.sin(i * 1.57) * 0.025);
+        frond.rotation.z = Math.cos(i * 1.57) * 0.35;
+        group.add(frond);
+      }
+      return group;
+    }
+
+    if (itemId === 'fish') {
+      const fishMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.45 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), fishMat);
+      body.scale.set(0.75, 0.95, 1.85);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 4), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+      tail.rotation.x = Math.PI / 2;
+      tail.position.z = -0.22;
+      group.add(body, tail);
+      return group;
+    }
+
+    if (itemId === 'strawberry') {
+      const berry = new THREE.Mesh(
+        new THREE.ConeGeometry(0.12, 0.24, 18),
+        new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.32 })
+      );
+      berry.rotation.x = Math.PI;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.04, 0.04, 6), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+      cap.position.y = 0.12;
+      group.add(berry, cap);
+      return group;
+    }
+
+    if (itemId === 'water' || itemId === 'juice' || itemId === 'milk') {
+      if (itemId === 'milk') {
+        const bottleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.05 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.105, 0.24, 24), bottleMat);
+        const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.10, 0.08, 24), bottleMat);
+        shoulder.position.y = 0.16;
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 20), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 }));
+        cap.position.y = 0.21;
+        group.add(base, shoulder, cap);
+        return group;
+      }
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.15 });
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.26, 22), glassMat);
+      const liquidCol = itemId === 'water' ? 0x0ea5e9 : 0xf59e0b;
+      const liquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.105, 0.08, 0.19, 20),
+        new THREE.MeshStandardMaterial({ color: liquidCol, emissive: liquidCol, emissiveIntensity: 0.22, roughness: 0.15 })
+      );
+      liquid.position.y = -0.025;
+      group.add(glass, liquid);
+      if (itemId === 'juice') {
+        const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        straw.position.set(0.04, 0.08, 0);
+        straw.rotation.z = -0.22;
+        group.add(straw);
+      }
+      return group;
+    }
+
+    if (itemId === 'flower' || itemId === 'plant') {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.24, 10), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+      stem.position.y = -0.06;
+      const center = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+      center.position.y = 0.08;
+      group.add(stem, center);
+      const petalMat = new THREE.MeshStandardMaterial({ color: itemId === 'flower' ? 0xf472b6 : 0x22c55e, roughness: 0.35 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), petalMat);
+        p.scale.set(1.2, 0.4, 0.8);
+        p.position.set(Math.cos(a) * 0.09, 0.08, Math.sin(a) * 0.09);
+        p.rotation.y = -a;
+        group.add(p);
+      }
+      return group;
+    }
+
+    // Wheat / Energy / Lantern / Compass 3D geometric props
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.65 })
+    );
+    const orbit = new THREE.Mesh(
+      new THREE.TorusGeometry(0.22, 0.018, 12, 32),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.65 })
+    );
+    orbit.rotation.x = Math.PI * 0.35;
+    group.add(crystal, orbit);
     return group;
   }
 
@@ -318,22 +521,18 @@
     const preferredRegex = /mouth|jaw|beak|snout|muzzle/i;
     const secondaryRegex = /head/i;
     entityRoot.traverse((obj) => {
-      if (!bestObj && obj.name && preferredRegex.test(obj.name)) {
-        bestObj = obj;
-      }
+      if (!bestObj && obj.name && preferredRegex.test(obj.name)) bestObj = obj;
     });
     if (!bestObj) {
       entityRoot.traverse((obj) => {
-        if (!bestObj && obj.name && secondaryRegex.test(obj.name)) {
-          bestObj = obj;
-        }
+        if (!bestObj && obj.name && secondaryRegex.test(obj.name)) bestObj = obj;
       });
     }
     if (bestObj) {
       const worldPos = new THREE.Vector3();
       bestObj.getWorldPosition(worldPos);
-      worldPos.z += 0.24;
-      worldPos.y += 0.10;
+      worldPos.z += 0.16;
+      worldPos.y += 0.04;
       return worldPos;
     }
     const box = new THREE.Box3().setFromObject(entityRoot);
@@ -344,9 +543,8 @@
 
   function applyNewtonImpulse(fx, fy, fz, torqueX, torqueZ) {
     const mass = Math.max(0.45, _entityMass || 1.0);
-    const modeMultiplier = _viewMode === '4d' ? 1.75 : (_viewMode === 'ar' ? 1.45 : (_viewMode === '3d_plus' ? 1.25 : 1.0));
+    const modeMultiplier = _viewMode === '4d' ? 1.72 : (_viewMode === 'ar' ? 1.42 : (_viewMode === '3d_plus' ? 1.25 : 1.0));
     const scale = modeMultiplier / mass;
-
     phys.vel.x = THREE.MathUtils.clamp(phys.vel.x + fx * scale, -3.5, 3.5);
     phys.vel.y = THREE.MathUtils.clamp(phys.vel.y + fy * scale, -2.5, 4.2);
     phys.vel.z = THREE.MathUtils.clamp(phys.vel.z + fz * scale, -3.5, 3.5);
@@ -375,13 +573,17 @@
     }
     headNode = null;
     jawNode = null;
+    tailNode = null;
     wingOrLimbNodes = [];
     spinNodes = [];
+    eyeNodes = [];
     phys.pos.set(0, 0, 0);
     phys.vel.set(0, 0, 0);
     phys.ang.set(0, 0, 0);
     phys.angVel.set(0, 0, 0);
     phys.headTiltAdd = 0;
+    phys.emotion = 'curious';
+    phys.emotionTimer = 0;
   }
 
   function normalizeAndCenterModel(root, targetHeight) {
@@ -407,7 +609,7 @@
     });
   }
 
-  // Build sculpted 2D->3D front/back extruded relief geometry from cutout PNG data URI
+  // Closed double-sided volumetric 2D->3D PBR relief (zero rectangular frame/card!)
   function buildSculptedReliefGeometry(dataUri, onReady, onErr) {
     const img = new Image();
     img.onload = function () {
@@ -428,215 +630,719 @@
 
         const group = new THREE.Group();
         group.name = 'PhotoReliefRoot';
-
-        const widthWorld = aspect >= 1 ? 1.55 : 1.55 * aspect;
+        const widthWorld = aspect >= 1 ? 1.58 : 1.58 * aspect;
         const heightWorld = widthWorld / aspect;
 
-        // Build sculpted multi-layer depth planes + central thickness relief
-        const layers = 6;
-        for (let l = 0; l < layers; l++) {
-          const z = (l / (layers - 1) - 0.5) * 0.14;
-          const planeGeo = new THREE.PlaneGeometry(widthWorld, heightWorld, 24, 24);
-          const posAttr = planeGeo.attributes.position;
+        const frontMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          transparent: true,
+          alphaTest: 0.16,
+          side: THREE.DoubleSide,
+          roughness: 0.36,
+          metalness: 0.08
+        });
+        frontMat.userData.preservePhotoColor = true;
+
+        // Build contoured front & sculpted back volumetric shells
+        const segX = 44;
+        const segY = 36;
+        [-1, 1].forEach((sideDir) => {
+          const geo = new THREE.PlaneGeometry(widthWorld, heightWorld, segX, segY);
+          const posAttr = geo.attributes.position;
           for (let i = 0; i < posAttr.count; i++) {
-            const u = (posAttr.getX(i) / widthWorld + 0.5);
+            const u = posAttr.getX(i) / widthWorld + 0.5;
             const v = 1.0 - (posAttr.getY(i) / heightWorld + 0.5);
             const px = Math.min(gridW - 1, Math.max(0, Math.floor(u * gridW)));
             const py = Math.min(gridH - 1, Math.max(0, Math.floor(v * gridH)));
             const idx = (py * gridW + px) * 4;
             const alpha = imgData[idx + 3] / 255.0;
             const luma = (imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114) / 255.0;
-            const dome = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.16;
-            const relief = alpha > 0.15 ? (dome + luma * 0.08) * (l >= layers / 2 ? 1 : -1) : 0;
-            posAttr.setZ(i, posAttr.getZ(i) + relief);
+            const dome = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.18;
+            const zPush = alpha > 0.15 ? (0.045 + dome + luma * 0.10) * sideDir : 0;
+            posAttr.setZ(i, zPush);
           }
-          planeGeo.computeVertexNormals();
-          const mat = new THREE.MeshStandardMaterial({
-            map: tex,
-            transparent: true,
-            alphaTest: 0.18,
-            side: THREE.DoubleSide,
-            roughness: 0.42,
-            metalness: 0.08
-          });
-          const layerMesh = new THREE.Mesh(planeGeo, mat);
-          layerMesh.position.z = z;
-          if (l === Math.floor(layers / 2)) {
-            layerMesh.name = 'head';
+          geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, frontMat);
+          if (sideDir > 0) {
+            mesh.name = 'head';
+            headNode = mesh;
           }
-          group.add(layerMesh);
-        }
-
-        // Edge silhouette rim glow ring behind relief
-        const frameRing = new THREE.Mesh(
-          new THREE.TorusGeometry(Math.max(widthWorld, heightWorld) * 0.56, 0.02, 12, 48),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
-        );
-        frameRing.position.z = -0.10;
-        group.add(frameRing);
+          group.add(mesh);
+        });
 
         normalizeAndCenterModel(group, 1.65);
-        group.position.y += 0.12;
+        group.position.y += 0.10;
         onReady(group);
       } catch (e) {
         onErr(e);
       }
     };
-    img.onerror = function (e) {
-      onErr(e);
-    };
+    img.onerror = function (e) { onErr(e); };
     img.src = dataUri;
   }
 
-  function buildProceduralEntity(cfg) {
+  // Genuine Multi-Part Articulated 3D Creature & Vehicle Builders
+  function buildArticulated3DEntity(cfg) {
     const root = new THREE.Group();
     root.name = cfg.id;
-    const primary = new THREE.Color(cfg.primaryColor || '#38BDF8');
-    const accent = new THREE.Color(cfg.accentColor || '#1D4ED8');
-    const bodyMat = new THREE.MeshStandardMaterial({ color: primary, roughness: 0.4, metalness: 0.15 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.35, metalness: 0.35 });
-    const neonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.75 });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const type = cfg.modelType || cfg.id || 'duck';
+    const primary = new THREE.Color(cfg.primaryColor || '#F8FAFC');
+    const accent = new THREE.Color(cfg.accentColor || '#10B981');
 
-    const type = cfg.modelType || 'panda';
+    const patternKind = (type === 'tiger' || type === 'cheetah' || type === 'turtle' || type === 'crocodile' || type === 'snake') ? type : 'fur';
+    const skinTex = makePatternTexture(patternKind, cfg.primaryColor, cfg.accentColor);
+    const bodyMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, roughness: 0.44, metalness: 0.08 });
+    bodyMat.userData.preservePhotoColor = true;
+    const solidPrimaryMat = new THREE.MeshStandardMaterial({ color: primary, roughness: 0.42, metalness: 0.10 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.36, metalness: 0.18 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 });
+    const orangeBeakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.26, metalness: 0.06 });
+    const neonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.85 });
 
-    if (type === 'panda' || type === 'lion' || type === 'trex' || type === 'triceratops') {
-      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 22), bodyMat);
-      torso.scale.set(1.0, type === 'trex' ? 1.25 : 1.05, type === 'triceratops' ? 1.45 : 1.1);
-      torso.position.set(0, 0.62, 0);
+    // 1. BIRDS: Duck, Penguin, Eagle, Macaw
+    if (type === 'duck') {
+      // Sculpted Mallard / White-chest Duck with curved neck, green cranium, flat orange bill, webbed feet & wings
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.48 }));
+      torso.scale.set(0.88, 0.78, 1.38);
+      torso.position.set(0, 0.56, -0.04);
       root.add(torso);
+
+      const breast = new THREE.Mesh(new THREE.SphereGeometry(0.36, 26, 20), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 }));
+      breast.scale.set(0.92, 0.88, 0.95);
+      breast.position.set(0, 0.60, 0.26);
+      root.add(breast);
+
+      // Tail feathers fan
+      const tailGrp = new THREE.Group();
+      tailGrp.position.set(0, 0.68, -0.58);
+      [-0.14, 0, 0.14].forEach((tx, idx) => {
+        const feather = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 12), idx === 1 ? whiteMat : darkMat);
+        feather.rotation.x = -Math.PI * 0.34;
+        feather.rotation.z = -tx * 1.4;
+        feather.position.x = tx * 0.45;
+        tailGrp.add(feather);
+      });
+      root.add(tailGrp);
+      tailNode = tailGrp;
+
+      // Neck + white collar ring + emerald head + wide flat orange duck bill
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 1.05, 0.34);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.34, 22), new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.38 }));
+      neck.position.set(0, -0.18, -0.04);
+      neck.rotation.x = 0.22;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 12, 28), whiteMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, -0.26, -0.05);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 28, 22), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.32, metalness: 0.14 }));
+      skull.scale.set(0.94, 0.96, 1.08);
+      head.add(neck, collar, skull);
+
+      const upperBill = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 14), orangeBeakMat);
+      upperBill.scale.set(0.92, 0.34, 1.55);
+      upperBill.position.set(0, -0.01, 0.28);
+      head.add(upperBill);
+
+      const lowerBill = new THREE.Group();
+      lowerBill.name = 'mouth';
+      lowerBill.position.set(0, -0.05, 0.20);
+      const lowerMesh = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 12), orangeBeakMat);
+      lowerMesh.scale.set(0.86, 0.24, 1.40);
+      lowerMesh.position.set(0, 0, 0.08);
+      lowerBill.add(lowerMesh);
+      head.add(lowerBill);
+      jawNode = lowerBill;
+
+      addExpressiveEyes(head, [[-0.14, 0.07, 0.16, 0.046], [0.14, 0.07, 0.16, 0.046]], 0x0f172a);
+      root.add(head);
+      headNode = head;
+
+      // Sculpted folded feathered wings with blue speculum stripe
+      [-1, 1].forEach((side) => {
+        const wingPivot = new THREE.Group();
+        wingPivot.position.set(side * 0.33, 0.66, 0.02);
+        const wingMain = new THREE.Mesh(new THREE.SphereGeometry(0.28, 22, 16), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45 }));
+        wingMain.scale.set(0.32, 0.68, 1.55);
+        wingMain.position.set(side * 0.04, -0.04, -0.10);
+        const speculum = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25, metalness: 0.35 }));
+        speculum.scale.set(0.35, 0.45, 0.9);
+        speculum.position.set(side * 0.06, -0.05, -0.16);
+        wingPivot.add(wingMain, speculum);
+        root.add(wingPivot);
+        wingOrLimbNodes.push(wingPivot);
+      });
+
+      // Legs + triangular webbed feet
+      [-0.16, 0.16].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.28, 12), orangeBeakMat);
+        leg.position.set(lx, 0.17, 0.02);
+        const webShape = new THREE.Shape();
+        webShape.moveTo(0, 0);
+        webShape.lineTo(-0.11, 0.20);
+        webShape.lineTo(0, 0.23);
+        webShape.lineTo(0.11, 0.20);
+        webShape.closePath();
+        const webGeo = new THREE.ExtrudeGeometry(webShape, { depth: 0.025, bevelEnabled: false });
+        const foot = new THREE.Mesh(webGeo, orangeBeakMat);
+        foot.rotation.x = Math.PI / 2;
+        foot.position.set(lx, 0.04, -0.04);
+        root.add(leg, foot);
+      });
+    } else if (type === 'penguin') {
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.38, 28, 22), darkMat);
+      torso.scale.set(0.95, 1.38, 0.86);
+      torso.position.set(0, 0.62, 0);
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18), whiteMat);
+      belly.scale.set(0.86, 1.24, 0.56);
+      belly.position.set(0, 0.58, 0.16);
+      root.add(torso, belly);
 
       const head = new THREE.Group();
       head.name = 'head';
-      head.position.set(0, type === 'trex' ? 1.22 : 1.12, type === 'triceratops' ? 0.56 : 0.24);
-
-      const skull = new THREE.Mesh(
-        type === 'trex' ? new THREE.BoxGeometry(0.42, 0.36, 0.58) : new THREE.SphereGeometry(0.36, 26, 20),
-        bodyMat
-      );
-      head.add(skull);
-
-      const snout = new THREE.Group();
-      snout.name = 'mouth';
-      snout.position.set(0, -0.08, type === 'trex' ? 0.32 : 0.28);
-      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.22), accentMat);
-      snout.add(jaw);
-      head.add(snout);
-      jawNode = snout;
-
-      // Eyes
-      [-0.14, 0.14].forEach((ex) => {
-        const eyePatch = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 12), accentMat);
-        eyePatch.position.set(ex, 0.07, 0.29);
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), whiteMat);
-        pupil.position.set(ex, 0.08, 0.34);
-        head.add(eyePatch, pupil);
-      });
-
-      if (type === 'panda') {
-        [-0.26, 0.26].forEach((ex) => {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), accentMat);
-          ear.position.set(ex, 0.30, 0.0);
-          head.add(ear);
-        });
-      } else if (type === 'lion') {
-        const mane = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.12, 14, 32), accentMat);
-        mane.position.z = -0.05;
-        head.add(mane);
-      } else if (type === 'triceratops') {
-        const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.45, 0.08, 24), accentMat);
-        frill.rotation.x = Math.PI * 0.38;
-        frill.position.set(0, 0.24, -0.18);
-        head.add(frill);
-        [-0.16, 0.16].forEach((hx) => {
-          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.36, 12), whiteMat);
-          horn.rotation.x = Math.PI * 0.42;
-          horn.position.set(hx, 0.14, 0.34);
-          head.add(horn);
-        });
-      }
-
-      if (type === 'trex' || type === 'triceratops') {
-        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95, 18), bodyMat);
-        tail.rotation.x = -Math.PI * 0.48;
-        tail.position.set(0, 0.56, -0.68);
-        root.add(tail);
-        wingOrLimbNodes.push(tail);
-      }
-
-      // Legs / arms
-      const legPos = [[-0.25, 0.22, 0.18], [0.25, 0.22, 0.18], [-0.24, 0.22, -0.22], [0.24, 0.22, -0.22]];
-      legPos.forEach((p, idx) => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.10, 0.42, 14), idx < 2 ? accentMat : bodyMat);
-        leg.position.set(p[0], p[1], p[2]);
-        root.add(leg);
-        wingOrLimbNodes.push(leg);
-      });
-
+      head.position.set(0, 1.14, 0.06);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 20), darkMat);
+      const throat = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), orangeBeakMat);
+      throat.scale.set(1.02, 0.65, 0.6);
+      throat.position.set(0, -0.14, 0.10);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.24, 14), orangeBeakMat);
+      beak.name = 'mouth';
+      beak.rotation.x = Math.PI * 0.52;
+      beak.position.set(0, -0.02, 0.26);
+      jawNode = beak;
+      head.add(skull, throat, beak);
+      addExpressiveEyes(head, [[-0.12, 0.06, 0.18, 0.042], [0.12, 0.06, 0.18, 0.042]], 0x0f172a);
       root.add(head);
       headNode = head;
-    } else if (type === 'dolphin') {
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), bodyMat);
-      body.scale.set(0.85, 0.92, 2.35);
+
+      [-1, 1].forEach((s) => {
+        const flipper = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), darkMat);
+        flipper.scale.set(0.24, 1.35, 0.45);
+        flipper.position.set(s * 0.36, 0.64, 0);
+        flipper.rotation.z = s * -0.25;
+        root.add(flipper);
+        wingOrLimbNodes.push(flipper);
+      });
+      [-0.14, 0.14].forEach((fx) => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.24), orangeBeakMat);
+        foot.position.set(fx, 0.04, 0.08);
+        root.add(foot);
+      });
+    } else if (type === 'eagle' || type === 'macaw') {
+      const plumMat = type === 'macaw' ? solidPrimaryMat : new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.46 });
+      const crestCol = type === 'macaw' ? new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 }) : whiteMat;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 20), plumMat);
+      body.scale.set(0.85, 1.25, 0.95);
       body.position.set(0, 0.72, 0);
+      body.rotation.x = 0.32;
       root.add(body);
 
       const head = new THREE.Group();
       head.name = 'head';
-      head.position.set(0, 0.76, 0.58);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 16), accentMat);
+      head.position.set(0, 1.15, 0.16);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.21, 22, 18), crestCol);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 12), type === 'macaw' ? darkMat : orangeBeakMat);
       beak.name = 'mouth';
-      beak.rotation.x = Math.PI / 2;
-      beak.position.set(0, -0.02, 0.24);
-      head.add(beak);
+      beak.rotation.x = Math.PI * 0.62;
+      beak.position.set(0, -0.02, 0.22);
       jawNode = beak;
+      head.add(skull, beak);
+      addExpressiveEyes(head, [[-0.12, 0.05, 0.14, 0.038], [0.12, 0.05, 0.14, 0.038]], 0xfbbf24);
       root.add(head);
       headNode = head;
 
-      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 12), accentMat);
-      dorsal.rotation.x = -0.35;
-      dorsal.position.set(0, 1.06, -0.05);
+      // Spread feathered wings
+      [-1, 1].forEach((s) => {
+        const wingGrp = new THREE.Group();
+        wingGrp.position.set(s * 0.24, 0.84, 0);
+        for (let f = 0; f < 3; f++) {
+          const wMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24 - f * 0.04, 16, 12), f === 1 ? accentMat : plumMat);
+          wMesh.scale.set(1.85, 0.18, 0.65);
+          wMesh.position.set(s * (0.36 + f * 0.10), 0.06 - f * 0.03, -f * 0.08);
+          wMesh.rotation.z = s * 0.18;
+          wingGrp.add(wMesh);
+        }
+        root.add(wingGrp);
+        wingOrLimbNodes.push(wingGrp);
+      });
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.56, 12), accentMat);
+      tail.rotation.x = -Math.PI * 0.68;
+      tail.position.set(0, 0.46, -0.34);
+      root.add(tail);
+      tailNode = tail;
+    }
+
+    // 2. MARINE & FISH: Dolphin, Shark, Octopus, Sea Turtle, Anglerfish
+    else if (type === 'dolphin' || type === 'shark') {
+      const isShark = type === 'shark';
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), isShark ? solidPrimaryMat : solidPrimaryMat);
+      body.scale.set(0.84, 0.90, isShark ? 2.55 : 2.30);
+      body.position.set(0, 0.76, 0);
+      root.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 18), whiteMat);
+      belly.scale.set(0.74, 0.56, 2.05);
+      belly.position.set(0, 0.62, 0.04);
+      root.add(belly);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 0.78, 0.62);
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(isShark ? 0.22 : 0.12, isShark ? 0.44 : 0.40, 20), isShark ? solidPrimaryMat : accentMat);
+      snout.name = 'mouth';
+      snout.rotation.x = Math.PI / 2;
+      snout.position.set(0, -0.02, 0.24);
+      jawNode = snout;
+      head.add(snout);
+      addExpressiveEyes(head, [[-0.20, 0.06, 0.02, 0.044], [0.20, 0.06, 0.02, 0.044]], 0x0f172a);
+      root.add(head);
+      headNode = head;
+
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.16, isShark ? 0.46 : 0.34, 14), isShark ? solidPrimaryMat : accentMat);
+      dorsal.rotation.x = -0.38;
+      dorsal.position.set(0, isShark ? 1.18 : 1.10, -0.04);
       root.add(dorsal);
 
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.22), accentMat);
-      tail.position.set(0, 0.72, -0.86);
-      root.add(tail);
-      wingOrLimbNodes.push(tail);
-    } else if (type === 'earth' || type === 'saturn') {
-      const planetGroup = new THREE.Group();
-      planetGroup.name = 'head';
-      planetGroup.position.set(0, 0.88, 0);
-      const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.56, 36, 28), bodyMat);
-      planetGroup.add(sphere);
+      [-1, 1].forEach((s) => {
+        const pec = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 12), isShark ? solidPrimaryMat : accentMat);
+        pec.rotation.z = s * -1.15;
+        pec.rotation.x = -0.3;
+        pec.position.set(s * 0.34, 0.62, 0.16);
+        root.add(pec);
+        wingOrLimbNodes.push(pec);
+      });
 
-      if (type === 'earth') {
-        for (let i = 0; i < 6; i++) {
-          const cont = new THREE.Mesh(new THREE.SphereGeometry(0.20, 14, 12), accentMat);
-          const a = i * 1.1;
-          cont.position.set(Math.cos(a) * 0.45, Math.sin(a * 1.4) * 0.32, Math.sin(a) * 0.45);
-          cont.scale.set(1.2, 0.7, 0.9);
-          planetGroup.add(cont);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(isShark ? 0.07 : 0.58, isShark ? 0.52 : 0.06, 0.22), isShark ? solidPrimaryMat : accentMat);
+      tail.position.set(0, 0.76, -0.92);
+      root.add(tail);
+      tailNode = tail;
+    } else if (type === 'octopus') {
+      const mantle = new THREE.Group();
+      mantle.name = 'head';
+      mantle.position.set(0, 0.92, 0);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), solidPrimaryMat);
+      bulb.scale.set(1.0, 1.18, 0.95);
+      const mouthMesh = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 10, 20), accentMat);
+      mouthMesh.name = 'mouth';
+      mouthMesh.position.set(0, -0.28, 0.24);
+      jawNode = mouthMesh;
+      mantle.add(bulb, mouthMesh);
+      addExpressiveEyes(mantle, [[-0.18, -0.04, 0.34, 0.068], [0.18, -0.04, 0.34, 0.068]], 0xfbbf24);
+      root.add(mantle);
+      headNode = mantle;
+
+      // 8 sculpted articulated curving tentacles!
+      for (let tIdx = 0; tIdx < 8; tIdx++) {
+        const a = (tIdx / 8) * Math.PI * 2;
+        const tPivot = new THREE.Group();
+        tPivot.position.set(Math.cos(a) * 0.24, 0.56, Math.sin(a) * 0.24);
+        tPivot.rotation.y = -a;
+        for (let seg = 0; seg < 4; seg++) {
+          const r = 0.085 - seg * 0.016;
+          const segMesh = makeCapsule(r, 0.19, seg % 2 === 0 ? solidPrimaryMat : accentMat, 12);
+          segMesh.position.set(0.10 + seg * 0.14, -seg * 0.11, 0);
+          segMesh.rotation.z = -0.65 - seg * 0.18;
+          tPivot.add(segMesh);
         }
-        const atmo = new THREE.Mesh(
-          new THREE.SphereGeometry(0.61, 28, 22),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, wireframe: true })
-        );
-        planetGroup.add(atmo);
-      } else {
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.72, 1.14, 48),
-          new THREE.MeshStandardMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
-        );
-        ring.rotation.x = Math.PI * 0.40;
-        ring.rotation.y = 0.25;
-        planetGroup.add(ring);
+        root.add(tPivot);
+        wingOrLimbNodes.push(tPivot);
       }
-      root.add(planetGroup);
-      headNode = planetGroup;
-      spinNodes.push(planetGroup);
-    } else if (type === 'rocket') {
-      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 1.05, 24), bodyMat);
+    } else if (type === 'turtle') {
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.56, 30, 22, 0, Math.PI * 2, 0, Math.PI * 0.56), bodyMat);
+      shell.scale.set(0.95, 0.72, 1.24);
+      shell.position.set(0, 0.44, 0);
+      const plastron = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.45 }));
+      plastron.scale.set(0.92, 1, 1.22);
+      plastron.position.set(0, 0.40, 0);
+      root.add(shell, plastron);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 0.54, 0.68);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.4 }));
+      skull.scale.set(0.9, 0.85, 1.25);
+      const beak = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), accentMat);
+      beak.name = 'mouth';
+      beak.position.set(0, -0.05, 0.14);
+      jawNode = beak;
+      head.add(skull, beak);
+      addExpressiveEyes(head, [[-0.12, 0.06, 0.12, 0.036], [0.12, 0.06, 0.12, 0.036]], 0x0f172a);
+      root.add(head);
+      headNode = head;
+
+      const flipperOffsets = [[-0.48, 0.38, 0.28, 0.4], [0.48, 0.38, 0.28, -0.4], [-0.42, 0.36, -0.34, 0.9], [0.42, 0.36, -0.34, -0.9]];
+      flipperOffsets.forEach((fp) => {
+        const flip = new THREE.Mesh(new THREE.SphereGeometry(0.20, 14, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.42 }));
+        flip.scale.set(1.55, 0.18, 0.65);
+        flip.position.set(fp[0], fp[1], fp[2]);
+        flip.rotation.y = fp[3];
+        root.add(flip);
+        wingOrLimbNodes.push(flip);
+      });
+    } else if (type === 'anglerfish') {
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 0.72, 0);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 22), solidPrimaryMat);
+      body.scale.set(0.95, 0.92, 1.22);
+      head.add(body);
+
+      const lowerJaw = new THREE.Group();
+      lowerJaw.name = 'mouth';
+      lowerJaw.position.set(0, -0.18, 0.32);
+      const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.26), accentMat);
+      lowerJaw.add(jawMesh);
+      for (let t = -3; t <= 3; t++) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.10, 6), whiteMat);
+        tooth.position.set(t * 0.055, 0.09, 0.10);
+        lowerJaw.add(tooth);
+      }
+      head.add(lowerJaw);
+      jawNode = lowerJaw;
+      addExpressiveEyes(head, [[-0.24, 0.12, 0.34, 0.055], [0.24, 0.12, 0.34, 0.055]], 0x38bdf8);
+
+      // Glowing bioluminescent lure stalk & esca orb!
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.024, 0.54, 10), accentMat);
+      stalk.position.set(0, 0.44, 0.28);
+      stalk.rotation.x = 0.65;
+      const esca = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 14), neonMat);
+      esca.position.set(0, 0.56, 0.52);
+      head.add(stalk, esca);
+      root.add(head);
+      headNode = head;
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.42, 12), accentMat);
+      tail.rotation.x = Math.PI / 2;
+      tail.position.set(0, 0.72, -0.62);
+      root.add(tail);
+      tailNode = tail;
+    }
+
+    // 3. REPTILES & DINOSAURS: Snake, Crocodile, T-Rex, Triceratops
+    else if (type === 'snake') {
+      const snakeGrp = new THREE.Group();
+      for (let s = 0; s < 14; s++) {
+        const r = Math.max(0.03, 0.14 - s * 0.008);
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), bodyMat);
+        seg.scale.set(1.0, 0.85, 1.35);
+        const angle = s * 0.48;
+        seg.position.set(Math.sin(angle) * 0.38, 0.16 + Math.max(0, 6 - s) * 0.08, 0.40 - s * 0.14);
+        snakeGrp.add(seg);
+        wingOrLimbNodes.push(seg);
+      }
+      root.add(snakeGrp);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 0.76, 0.52);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), bodyMat);
+      skull.scale.set(1.05, 0.72, 1.45);
+      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.015, 0.26), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      tongue.name = 'mouth';
+      tongue.position.set(0, -0.02, 0.30);
+      jawNode = tongue;
+      head.add(skull, tongue);
+      addExpressiveEyes(head, [[-0.12, 0.05, 0.10, 0.038], [0.12, 0.05, 0.10, 0.038]], 0xfbbf24);
+      root.add(head);
+      headNode = head;
+    } else if (type === 'crocodile') {
+      const torso = makeCapsule(0.28, 0.92, bodyMat, 18);
+      torso.rotation.x = Math.PI / 2;
+      torso.position.set(0, 0.32, 0);
+      root.add(torso);
+
+      for (let i = 0; i < 6; i++) {
+        const ridge = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 6), accentMat);
+        ridge.position.set(0, 0.58, 0.35 - i * 0.18);
+        root.add(ridge);
+      }
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 0.38, 0.62);
+      const upperJaw = new THREE.Mesh(new THREE.SphereGeometry(0.20, 20, 14), bodyMat);
+      upperJaw.scale.set(0.95, 0.45, 2.25);
+      upperJaw.position.set(0, 0.04, 0.28);
+      const lowerJaw = new THREE.Group();
+      lowerJaw.name = 'mouth';
+      lowerJaw.position.set(0, -0.04, 0.14);
+      const jawM = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 12), accentMat);
+      jawM.scale.set(0.88, 0.32, 2.10);
+      jawM.position.set(0, 0, 0.16);
+      lowerJaw.add(jawM);
+      jawNode = lowerJaw;
+      head.add(upperJaw, lowerJaw);
+      addExpressiveEyes(head, [[-0.14, 0.13, 0.08, 0.042], [0.14, 0.13, 0.08, 0.042]], 0xfacc15);
+      root.add(head);
+      headNode = head;
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.96, 14), bodyMat);
+      tail.rotation.x = -Math.PI * 0.49;
+      tail.position.set(0, 0.28, -0.92);
+      root.add(tail);
+      tailNode = tail;
+
+      [[-0.30, 0.16, 0.32], [0.30, 0.16, 0.32], [-0.30, 0.16, -0.32], [0.30, 0.16, -0.32]].forEach((lp) => {
+        const leg = makeCapsule(0.08, 0.22, bodyMat, 10);
+        leg.position.set(lp[0], lp[1], lp[2]);
+        root.add(leg);
+        wingOrLimbNodes.push(leg);
+      });
+    } else if (type === 'trex' || type === 'triceratops') {
+      const isTrex = type === 'trex';
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 22), solidPrimaryMat);
+      torso.scale.set(0.95, isTrex ? 1.24 : 1.0, isTrex ? 1.18 : 1.48);
+      torso.position.set(0, isTrex ? 0.72 : 0.62, 0);
+      root.add(torso);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, isTrex ? 1.26 : 0.88, isTrex ? 0.38 : 0.62);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(isTrex ? 0.28 : 0.30, 24, 18), solidPrimaryMat);
+      skull.scale.set(0.90, 0.88, isTrex ? 1.48 : 1.28);
+      head.add(skull);
+
+      const jaw = new THREE.Group();
+      jaw.name = 'mouth';
+      jaw.position.set(0, -0.10, 0.18);
+      const jawM = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 12), accentMat);
+      jawM.scale.set(0.85, 0.42, 1.35);
+      jawM.position.z = 0.14;
+      jaw.add(jawM);
+      head.add(jaw);
+      jawNode = jaw;
+      addExpressiveEyes(head, [[-0.18, 0.10, 0.18, 0.044], [0.18, 0.10, 0.18, 0.044]], 0xfbbf24);
+
+      if (!isTrex) {
+        const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.08, 24), accentMat);
+        frill.rotation.x = Math.PI * 0.38;
+        frill.position.set(0, 0.22, -0.16);
+        head.add(frill);
+        [-0.16, 0.16].forEach((hx) => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.38, 12), whiteMat);
+          horn.rotation.x = Math.PI * 0.44;
+          horn.position.set(hx, 0.14, 0.36);
+          head.add(horn);
+        });
+        const noseHorn = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 10), whiteMat);
+        noseHorn.rotation.x = Math.PI * 0.32;
+        noseHorn.position.set(0, 0.05, 0.42);
+        head.add(noseHorn);
+      }
+      root.add(head);
+      headNode = head;
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.96, 18), solidPrimaryMat);
+      tail.rotation.x = -Math.PI * 0.46;
+      tail.position.set(0, isTrex ? 0.62 : 0.56, -0.72);
+      root.add(tail);
+      tailNode = tail;
+
+      const legs = isTrex ? [[-0.24, 0.30, -0.05], [0.24, 0.30, -0.05]] :
+        [[-0.28, 0.26, 0.26], [0.28, 0.26, 0.26], [-0.28, 0.26, -0.26], [0.28, 0.26, -0.26]];
+      legs.forEach((p) => {
+        const leg = makeCapsule(0.12, 0.44, accentMat, 14);
+        leg.position.set(p[0], p[1], p[2]);
+        root.add(leg);
+        wingOrLimbNodes.push(leg);
+      });
+    }
+
+    // 4. EDUCATIONAL HUMAN EXPLORER
+    else if (type === 'human') {
+      const torso = makeCapsule(0.24, 0.42, solidPrimaryMat, 20);
+      torso.scale.set(1.15, 1, 0.78);
+      torso.position.set(0, 0.84, 0);
+      const chestCore = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 18), neonMat);
+      chestCore.rotation.x = Math.PI / 2;
+      chestCore.position.set(0, 0.90, 0.19);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.16), accentMat);
+      pack.position.set(0, 0.86, -0.22);
+      root.add(torso, chestCore, pack);
+
+      const head = new THREE.Group();
+      head.name = 'head';
+      head.position.set(0, 1.32, 0);
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.23, 26, 20), whiteMat);
+      const visor = new THREE.Mesh(new THREE.SphereGeometry(0.19, 22, 16, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.22, Math.PI * 0.56), neonMat);
+      visor.position.z = 0.06;
+      const mouthMesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), accentMat);
+      mouthMesh.name = 'mouth';
+      mouthMesh.position.set(0, -0.09, 0.22);
+      jawNode = mouthMesh;
+      head.add(helmet, visor, mouthMesh);
+      root.add(head);
+      headNode = head;
+
+      [-1, 1].forEach((s) => {
+        const arm = makeCapsule(0.07, 0.36, solidPrimaryMat, 12);
+        arm.position.set(s * 0.34, 0.84, 0);
+        arm.rotation.z = s * 0.18;
+        const leg = makeCapsule(0.09, 0.44, whiteMat, 12);
+        leg.position.set(s * 0.13, 0.32, 0);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.22), accentMat);
+        boot.position.set(s * 0.13, 0.05, 0.04);
+        root.add(arm, leg, boot);
+        wingOrLimbNodes.push(arm, leg);
+      });
+    }
+
+    // 5. ALL 14 TERRESTRIAL MAMMALS (Panda, Lion, Tiger, Cheetah, Bear, Wolf, Dog, Golden, Pug, Horse, Pony, Goat, Cat, Hedgehog)
+    else if ([
+      'panda','lion','tiger','cheetah','bear','wolf','dog','golden_retriever',
+      'pug','horse','pony','goat','cat','hedgehog'
+    ].indexOf(type) !== -1) {
+      if (type === 'hedgehog') {
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 18), accentMat);
+        belly.scale.set(0.95, 0.78, 1.24);
+        belly.position.set(0, 0.42, 0);
+        root.add(belly);
+        // Sculpted dome of 38 3D conical spines!
+        const spineMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.55 });
+        for (let i = 0; i < 38; i++) {
+          const phi = 0.25 + (i % 5) * 0.22;
+          const theta = (i * 0.88);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.26, 8), spineMat);
+          const rx = Math.sin(phi) * Math.cos(theta) * 0.35;
+          const ry = Math.cos(phi) * 0.32;
+          const rz = Math.sin(phi) * Math.sin(theta) * 0.42 - 0.06;
+          cone.position.set(rx, 0.44 + ry, rz);
+          cone.lookAt(rx * 2, 0.44 + ry * 2, rz * 2);
+          cone.rotateX(Math.PI / 2);
+          root.add(cone);
+        }
+        const head = new THREE.Group();
+        head.name = 'head';
+        head.position.set(0, 0.48, 0.44);
+        const face = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 18), accentMat);
+        face.rotation.x = Math.PI / 2;
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), darkMat);
+        nose.name = 'mouth';
+        nose.position.set(0, -0.02, 0.18);
+        jawNode = nose;
+        head.add(face, nose);
+        addExpressiveEyes(head, [[-0.10, 0.06, 0.04, 0.036], [0.10, 0.06, 0.04, 0.036]], 0x0f172a);
+        root.add(head);
+        headNode = head;
+      } else {
+        const isEquine = (type === 'horse' || type === 'pony' || type === 'goat');
+        const isBigCat = (type === 'lion' || type === 'tiger' || type === 'cheetah');
+        const bodyLen = isEquine ? 1.38 : (isBigCat ? 1.32 : 1.15);
+        const bodyHeight = isEquine ? 0.78 : 0.62;
+
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.40, 28, 22), bodyMat);
+        torso.scale.set(0.86, 0.88, bodyLen);
+        torso.position.set(0, bodyHeight, 0);
+        root.add(torso);
+
+        const head = new THREE.Group();
+        head.name = 'head';
+        head.position.set(0, isEquine ? 1.18 : 0.96, isEquine ? 0.56 : 0.46);
+
+        if (isEquine) {
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.46, 18), bodyMat);
+          neck.position.set(0, -0.22, -0.14);
+          neck.rotation.x = 0.55;
+          head.add(neck);
+          if (type === 'horse' || type === 'pony') {
+            for (let m = 0; m < 5; m++) {
+              const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), accentMat);
+              tuft.position.set(0, 0.08 - m * 0.08, -0.08 - m * 0.05);
+              head.add(tuft);
+            }
+          }
+        }
+
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 20), bodyMat);
+        skull.scale.set(isEquine ? 0.76 : 1.0, isEquine ? 0.85 : 0.95, isEquine ? 1.32 : 1.05);
+        head.add(skull);
+
+        const snout = new THREE.Group();
+        snout.name = 'mouth';
+        snout.position.set(0, -0.06, isEquine ? 0.28 : 0.22);
+        const muzzle = new THREE.Mesh(
+          new THREE.SphereGeometry(type === 'pug' ? 0.14 : 0.13, 18, 14),
+          type === 'pug' ? darkMat : (type === 'bear' ? accentMat : bodyMat)
+        );
+        muzzle.scale.set(1.05, 0.78, isEquine ? 1.35 : 1.0);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), darkMat);
+        nose.position.set(0, 0.04, isEquine ? 0.14 : 0.11);
+        snout.add(muzzle, nose);
+        head.add(snout);
+        jawNode = snout;
+
+        if (type === 'panda') {
+          [-0.14, 0.14].forEach((px) => {
+            const patch = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), accentMat);
+            patch.scale.set(1.0, 1.25, 0.45);
+            patch.position.set(px, 0.05, 0.22);
+            head.add(patch);
+          });
+        }
+        addExpressiveEyes(head, [[-0.13, 0.07, 0.22, 0.042], [0.13, 0.07, 0.22, 0.042]], 0x0f172a);
+
+        // Species-accurate ears / horns / mane
+        if (type === 'lion') {
+          const mane = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.12, 14, 32), accentMat);
+          mane.position.z = -0.05;
+          head.add(mane);
+        } else if (type === 'goat') {
+          [-0.10, 0.10].forEach((hx) => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.30, 10), accentMat);
+            horn.rotation.x = -0.55;
+            horn.rotation.z = hx > 0 ? -0.25 : 0.25;
+            horn.position.set(hx, 0.30, -0.04);
+            head.add(horn);
+          });
+        } else if (type === 'golden_retriever' || type === 'pug') {
+          [-0.24, 0.24].forEach((ex) => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), accentMat);
+            ear.scale.set(0.55, 1.35, 0.8);
+            ear.position.set(ex, 0.04, -0.02);
+            head.add(ear);
+          });
+        } else if (type === 'panda' || type === 'bear') {
+          [-0.22, 0.22].forEach((ex) => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10), type === 'panda' ? accentMat : bodyMat);
+            ear.position.set(ex, 0.24, -0.02);
+            head.add(ear);
+          });
+        } else {
+          [-0.18, 0.18].forEach((ex) => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.20, 10), type === 'tiger' ? bodyMat : accentMat);
+            ear.position.set(ex, 0.26, -0.02);
+            ear.rotation.z = ex > 0 ? -0.22 : 0.22;
+            head.add(ear);
+          });
+        }
+        root.add(head);
+        headNode = head;
+
+        // Articulated Tail
+        const tail = makeCapsule(type === 'horse' || type === 'pony' ? 0.07 : 0.055, isEquine ? 0.48 : 0.44, accentMat, 10);
+        tail.position.set(0, bodyHeight + 0.04, -0.58);
+        tail.rotation.x = type === 'pug' ? 1.85 : -0.75;
+        root.add(tail);
+        tailNode = tail;
+
+        // 4 Articulated Legs
+        const legH = isEquine ? 0.54 : 0.42;
+        const legPos = [[-0.22, legH * 0.5, 0.28], [0.22, legH * 0.5, 0.28], [-0.22, legH * 0.5, -0.28], [0.22, legH * 0.5, -0.28]];
+        legPos.forEach((lp, i) => {
+          const leg = makeCapsule(0.085, legH, (type === 'panda' && i < 2) ? accentMat : bodyMat, 12);
+          leg.position.set(lp[0], lp[1], lp[2]);
+          root.add(leg);
+          wingOrLimbNodes.push(leg);
+        });
+      }
+    }
+
+    // 6. VEHICLES, SPACE, ROBOTS & OBJECTS
+    else if (type === 'rocket') {
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 1.05, 24), solidPrimaryMat);
       hull.position.y = 0.78;
       root.add(hull);
       const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 24), accentMat);
@@ -655,70 +1361,70 @@
         root.add(fin);
       }
     } else if (type === 'sportscar' || type === 'rover') {
-      const chassis = new THREE.Mesh(
-        new THREE.BoxGeometry(0.86, type === 'rover' ? 0.34 : 0.26, 1.68),
-        bodyMat
-      );
+      const bodyGeo = type === 'sportscar'
+        ? new THREE.SphereGeometry(0.45, 26, 18)
+        : new THREE.BoxGeometry(0.86, 0.34, 1.62);
+      const chassis = new THREE.Mesh(bodyGeo, solidPrimaryMat);
+      if (type === 'sportscar') chassis.scale.set(1.02, 0.42, 1.98);
       chassis.position.y = 0.36;
       root.add(chassis);
-      const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.68, 0.26, 0.84),
-        accentMat
-      );
+      const cabin = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 14), accentMat);
+      cabin.scale.set(0.95, 0.55, 1.35);
       cabin.name = 'head';
-      cabin.position.set(0, 0.60, -0.06);
+      cabin.position.set(0, 0.58, -0.06);
       root.add(cabin);
       headNode = cabin;
 
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.08), neonMat);
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.10, 0.08), neonMat);
       grille.name = 'mouth';
       grille.position.set(0, 0.32, 0.85);
       root.add(grille);
       jawNode = grille;
 
-      const wheelOffsets = [[-0.46, 0.20, 0.52], [0.46, 0.20, 0.52], [-0.46, 0.20, -0.52], [0.46, 0.20, -0.52]];
+      const wheelOffsets = type === 'rover'
+        ? [[-0.48, 0.20, 0.56], [0.48, 0.20, 0.56], [-0.48, 0.20, 0], [0.48, 0.20, 0], [-0.48, 0.20, -0.56], [0.48, 0.20, -0.56]]
+        : [[-0.46, 0.20, 0.52], [0.46, 0.20, 0.52], [-0.46, 0.20, -0.52], [0.46, 0.20, -0.52]];
       wheelOffsets.forEach((wp) => {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.14, 20), eyeMat);
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.14, 20), darkMat);
         wheel.rotation.z = Math.PI / 2;
         wheel.position.set(wp[0], wp[1], wp[2]);
         root.add(wheel);
         spinNodes.push(wheel);
       });
     } else if (type === 'robot') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.44), bodyMat);
+      const body = makeCapsule(0.30, 0.42, solidPrimaryMat, 18);
       body.position.y = 0.64;
       root.add(body);
       const core = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 12, 24), neonMat);
-      core.position.set(0, 0.66, 0.23);
+      core.position.set(0, 0.66, 0.26);
       root.add(core);
       const head = new THREE.Group();
       head.name = 'head';
       head.position.set(0, 1.24, 0);
-      const helm = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.40, 0.42), accentMat);
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), neonMat);
-      visor.position.set(0, 0.04, 0.20);
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), whiteMat);
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.26, 22, 18), accentMat);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.08), neonMat);
+      visor.position.set(0, 0.04, 0.22);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.06), whiteMat);
       mouth.name = 'mouth';
-      mouth.position.set(0, -0.10, 0.21);
+      mouth.position.set(0, -0.09, 0.23);
       head.add(helm, visor, mouth);
       root.add(head);
       headNode = head;
       jawNode = mouth;
-      [-0.42, 0.42].forEach((ax) => {
-        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.54, 14), accentMat);
+      [-0.40, 0.40].forEach((ax) => {
+        const arm = makeCapsule(0.07, 0.44, accentMat, 12);
         arm.position.set(ax, 0.68, 0);
         root.add(arm);
         wingOrLimbNodes.push(arm);
       });
     } else {
-      // Crystal Lantern / Astro Compass / Solar Pyramid
       const head = new THREE.Group();
       head.name = 'head';
       head.position.y = 0.84;
       const geo = type === 'pyramid'
         ? new THREE.ConeGeometry(0.66, 1.15, 4)
         : (type === 'compass' ? new THREE.CylinderGeometry(0.56, 0.56, 0.18, 32) : new THREE.OctahedronGeometry(0.54, 0));
-      const mesh = new THREE.Mesh(geo, bodyMat);
+      const mesh = new THREE.Mesh(geo, solidPrimaryMat);
       if (type === 'compass') mesh.rotation.x = Math.PI * 0.35;
       head.add(mesh);
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.035, 14, 48), neonMat);
@@ -729,231 +1435,52 @@
       spinNodes.push(head);
     }
 
-    normalizeAndCenterModel(root, 1.55);
+    normalizeAndCenterModel(root, 1.62);
     return root;
   }
 
-  function buildPhotorealisticEntity(cfg, onReady, onErr) {
-    const type = cfg.modelType || 'panda';
+  function buildPlanetaryGlobe(cfg, onReady, onErr) {
+    const type = cfg.modelType;
     const texLoader = new THREE.TextureLoader();
-
-    // True 3D Textured Planetary Globes for Earth & Saturn
-    if (type === 'earth' || type === 'saturn') {
-      const texPath = type === 'earth' ? 'photos/entity_earth_map.jpg' : (cfg.photoAssetPath || 'photos/entity_saturn.jpg');
-      texLoader.load(
-        texPath,
-        (tex) => {
-          tex.encoding = THREE.sRGBEncoding;
-          const root = new THREE.Group();
-          root.name = cfg.id;
-
-          const planetGroup = new THREE.Group();
-          planetGroup.name = 'head';
-          planetGroup.position.set(0, 0.92, 0);
-
-          const sphereMat = new THREE.MeshStandardMaterial({
-            map: tex,
-            roughness: 0.48,
-            metalness: 0.08
-          });
-          sphereMat.userData.preservePhotoColor = true;
-          const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.62, 64, 48), sphereMat);
-          planetGroup.add(sphere);
-
-          if (type === 'earth') {
-            planetGroup.rotation.z = 0.32;
-            const atmo = new THREE.Mesh(
-              new THREE.SphereGeometry(0.655, 48, 36),
-              new THREE.MeshBasicMaterial({
-                color: 0x38bdf8,
-                transparent: true,
-                opacity: 0.16,
-                side: THREE.BackSide
-              })
-            );
-            planetGroup.add(atmo);
-          } else {
-            // Concentric textured Saturn ring band
-            const ringCanvas = document.createElement('canvas');
-            ringCanvas.width = 512;
-            ringCanvas.height = 32;
-            const rctx = ringCanvas.getContext('2d');
-            const rg = rctx.createLinearGradient(0, 0, 512, 0);
-            rg.addColorStop(0.0, 'rgba(226,200,155,0.0)');
-            rg.addColorStop(0.18, 'rgba(216,188,142,0.55)');
-            rg.addColorStop(0.45, 'rgba(245,222,179,0.92)');
-            rg.addColorStop(0.56, 'rgba(90,78,62,0.20)');
-            rg.addColorStop(0.64, 'rgba(235,210,165,0.85)');
-            rg.addColorStop(0.92, 'rgba(210,185,140,0.45)');
-            rg.addColorStop(1.0, 'rgba(210,185,140,0.0)');
-            rctx.fillStyle = rg;
-            rctx.fillRect(0, 0, 512, 32);
-            const ringTex = new THREE.CanvasTexture(ringCanvas);
-            ringTex.encoding = THREE.sRGBEncoding;
-
-            const ringGeo = new THREE.RingGeometry(0.74, 1.32, 72, 1);
-            // Remap UVs radially so horizontal gradient maps inner->outer
-            const pos = ringGeo.attributes.position;
-            const uv = ringGeo.attributes.uv;
-            for (let i = 0; i < pos.count; i++) {
-              const rx = pos.getX(i);
-              const ry = pos.getY(i);
-              const rad = Math.sqrt(rx * rx + ry * ry);
-              uv.setXY(i, (rad - 0.74) / (1.32 - 0.74), 0.5);
-            }
-            const ringMat = new THREE.MeshBasicMaterial({
-              map: ringTex,
-              side: THREE.DoubleSide,
-              transparent: true
-            });
-            const ring = new THREE.Mesh(ringGeo, ringMat);
-            ring.rotation.x = Math.PI * 0.40;
-            ring.rotation.y = 0.25;
-            planetGroup.add(ring);
-          }
-
-          root.add(planetGroup);
-          headNode = planetGroup;
-          spinNodes.push(planetGroup);
-          normalizeAndCenterModel(root, 1.65);
-          onReady(root);
-        },
-        undefined,
-        (err) => onErr(err)
-      );
-      return;
-    }
-
-    // Photorealistic Multi-Layer 3D Depth-Sculpted Relief Showcase for Animals, Dinosaurs, Vehicles, Space & Objects
-    const photoUrl = cfg.photoAssetPath;
-    if (!photoUrl) {
-      onErr('Missing photoAssetPath');
-      return;
-    }
-
-    const img = new Image();
-    img.onload = function () {
-      try {
-        const aspect = img.width / Math.max(1, img.height);
-        const gridW = 64;
-        const gridH = Math.max(28, Math.round(gridW / aspect));
-        const sampleCanvas = document.createElement('canvas');
-        sampleCanvas.width = gridW;
-        sampleCanvas.height = gridH;
-        const sctx = sampleCanvas.getContext('2d');
-        sctx.drawImage(img, 0, 0, gridW, gridH);
-        const imgData = sctx.getImageData(0, 0, gridW, gridH).data;
-
-        // Build crisp rounded-corner studio photo texture with subtle edge vignette
-        const texCanvas = document.createElement('canvas');
-        const tw = 640;
-        const th = Math.max(280, Math.round(tw / aspect));
-        texCanvas.width = tw;
-        texCanvas.height = th;
-        const tctx = texCanvas.getContext('2d');
-        const rad = Math.min(tw, th) * 0.085;
-        tctx.clearRect(0, 0, tw, th);
-        tctx.save();
-        tctx.beginPath();
-        tctx.moveTo(rad, 0);
-        tctx.lineTo(tw - rad, 0);
-        tctx.quadraticCurveTo(tw, 0, tw, rad);
-        tctx.lineTo(tw, th - rad);
-        tctx.quadraticCurveTo(tw, th, tw - rad, th);
-        tctx.lineTo(rad, th);
-        tctx.quadraticCurveTo(0, th, 0, th - rad);
-        tctx.lineTo(0, rad);
-        tctx.quadraticCurveTo(0, 0, rad, 0);
-        tctx.closePath();
-        tctx.clip();
-        tctx.drawImage(img, 0, 0, tw, th);
-        tctx.restore();
-
-        const tex = new THREE.CanvasTexture(texCanvas);
-        tex.needsUpdate = true;
+    const texPath = type === 'earth' ? 'photos/entity_earth_map.jpg' : (cfg.photoAssetPath || 'photos/entity_saturn.jpg');
+    texLoader.load(
+      texPath,
+      (tex) => {
         tex.encoding = THREE.sRGBEncoding;
-        tex.anisotropy = 4;
-
         const root = new THREE.Group();
         root.name = cfg.id;
+        const planetGroup = new THREE.Group();
+        planetGroup.name = 'head';
+        planetGroup.position.set(0, 0.92, 0);
 
-        const widthWorld = aspect >= 1 ? 1.72 : 1.72 * aspect;
-        const heightWorld = widthWorld / aspect;
+        const sphereMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.46, metalness: 0.08 });
+        sphereMat.userData.preservePhotoColor = true;
+        planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.62, 64, 48), sphereMat));
 
-        const reliefHolder = new THREE.Group();
-        reliefHolder.name = 'head';
-
-        // Front & Back sculpted 3D depth relief mesh (luminance + center-domed 3D extrusion)
-        const layers = 5;
-        for (let l = 0; l < layers; l++) {
-          const zOff = (l / (layers - 1) - 0.5) * 0.12;
-          const planeGeo = new THREE.PlaneGeometry(widthWorld, heightWorld, 36, 28);
-          const posAttr = planeGeo.attributes.position;
-          for (let i = 0; i < posAttr.count; i++) {
-            const u = posAttr.getX(i) / widthWorld + 0.5;
-            const v = 1.0 - (posAttr.getY(i) / heightWorld + 0.5);
-            const px = Math.min(gridW - 1, Math.max(0, Math.floor(u * gridW)));
-            const py = Math.min(gridH - 1, Math.max(0, Math.floor(v * gridH)));
-            const idx = (py * gridW + px) * 4;
-            const luma = (imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114) / 255.0;
-            const dome = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.18;
-            const relief = (dome + luma * 0.06) * (l >= Math.floor(layers / 2) ? 1 : -1);
-            posAttr.setZ(i, posAttr.getZ(i) + relief);
-          }
-          planeGeo.computeVertexNormals();
-          const mat = new THREE.MeshStandardMaterial({
-            map: tex,
-            transparent: true,
-            alphaTest: 0.08,
-            side: THREE.DoubleSide,
-            roughness: 0.34,
-            metalness: 0.06
-          });
-          mat.userData.preservePhotoColor = true;
-          const mesh = new THREE.Mesh(planeGeo, mat);
-          mesh.position.z = zOff;
-          if (l === layers - 1) {
-            mesh.name = 'mouth';
-            jawNode = mesh;
-          }
-          reliefHolder.add(mesh);
+        if (type === 'earth') {
+          planetGroup.rotation.z = 0.32;
+          planetGroup.add(new THREE.Mesh(
+            new THREE.SphereGeometry(0.655, 48, 36),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.BackSide })
+          ));
+        } else {
+          const ringGeo = new THREE.RingGeometry(0.74, 1.32, 72, 1);
+          const ringMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, side: THREE.DoubleSide, transparent: true, opacity: 0.78 });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.rotation.x = Math.PI * 0.40;
+          ring.rotation.y = 0.25;
+          planetGroup.add(ring);
         }
 
-        // Architectural glowing studio bezel frame around the 3D showcase
-        const accentCol = new THREE.Color(cfg.accentColor || '#38BDF8');
-        const frameMat = new THREE.MeshStandardMaterial({
-          color: 0x0f172a,
-          emissive: accentCol,
-          emissiveIntensity: 0.45,
-          roughness: 0.22,
-          metalness: 0.85
-        });
-        const barThick = 0.032;
-        const barDepth = 0.15;
-        const topBar = new THREE.Mesh(new THREE.BoxGeometry(widthWorld + barThick * 2, barThick, barDepth), frameMat);
-        topBar.position.y = heightWorld * 0.5 + barThick * 0.4;
-        const botBar = new THREE.Mesh(new THREE.BoxGeometry(widthWorld + barThick * 2, barThick, barDepth), frameMat);
-        botBar.position.y = -heightWorld * 0.5 - barThick * 0.4;
-        const leftBar = new THREE.Mesh(new THREE.BoxGeometry(barThick, heightWorld, barDepth), frameMat);
-        leftBar.position.x = -widthWorld * 0.5 - barThick * 0.4;
-        const rightBar = new THREE.Mesh(new THREE.BoxGeometry(barThick, heightWorld, barDepth), frameMat);
-        rightBar.position.x = widthWorld * 0.5 + barThick * 0.4;
-        reliefHolder.add(topBar, botBar, leftBar, rightBar);
-
-        root.add(reliefHolder);
-        headNode = reliefHolder;
-
-        normalizeAndCenterModel(root, 1.70);
-        root.position.y += 0.14;
+        root.add(planetGroup);
+        headNode = planetGroup;
+        spinNodes.push(planetGroup);
+        normalizeAndCenterModel(root, 1.65);
         onReady(root);
-      } catch (e) {
-        onErr(e);
-      }
-    };
-    img.onerror = function (e) {
-      onErr(e);
-    };
-    img.src = photoUrl;
+      },
+      undefined,
+      (err) => onErr(err)
+    );
   }
 
   function loadModelIntoScene(cfg) {
@@ -965,87 +1492,79 @@
       entityRoot = modelObj;
       physicsAnchor.add(entityRoot);
       applyMaterialStyleToRoot();
-      applyNewtonImpulse(0, 1.4, 0, 0.2, 0);
+      applyNewtonImpulse(0, 1.35, 0, 0.18, 0);
       if (window.MtBridge && window.MtBridge.onModelReady) {
         window.MtBridge.onModelReady(cfg.id);
       }
     };
 
-    const fallbackProcedural = (errMsg) => {
-      const proc = buildProceduralEntity(cfg);
-      finishLoad(proc);
-      if (errMsg && window.MtBridge && window.MtBridge.onModelError) {
-        window.MtBridge.onModelError(String(errMsg));
-      }
+    const fallbackArticulated = () => {
+      finishLoad(buildArticulated3DEntity(cfg));
     };
 
+    // 1. User 2D->3D Cutout Photo Relief (volumetric closed double-sided shell)
     if (cfg.source === 'photo-ar' && cfg.localDataUri) {
       buildSculptedReliefGeometry(
         cfg.localDataUri,
         (relief) => finishLoad(relief),
-        (err) => fallbackProcedural(err)
+        () => fallbackArticulated()
       );
       return;
     }
 
-    if ((cfg.source === 'online-glb' || cfg.source === 'local-model') && (cfg.localDataUri || cfg.remoteUrl)) {
-      const url = cfg.localDataUri || cfg.remoteUrl;
+    // 2. Imported or Bundled .glb / .gltf / .obj / .fbx
+    if (cfg.localDataUri || cfg.remoteUrl || cfg.localGlbAssetPath) {
+      const url = cfg.localDataUri || cfg.localGlbAssetPath || cfg.remoteUrl;
       const ext = (cfg.fileExt || 'glb').toLowerCase();
       try {
         if (ext === 'obj') {
-          const loader = new THREE.OBJLoader();
-          loader.load(url, (obj) => {
-            normalizeAndCenterModel(obj, 1.55);
+          new THREE.OBJLoader().load(url, (obj) => {
+            normalizeAndCenterModel(obj, 1.62);
             finishLoad(obj);
-          }, undefined, (err) => fallbackProcedural('OBJ load error'));
+          }, undefined, () => fallbackArticulated());
         } else if (ext === 'fbx' && THREE.FBXLoader) {
-          const loader = new THREE.FBXLoader();
-          loader.load(url, (fbx) => {
-            normalizeAndCenterModel(fbx, 1.55);
+          new THREE.FBXLoader().load(url, (fbx) => {
+            normalizeAndCenterModel(fbx, 1.62);
             if (fbx.animations && fbx.animations.length > 0) {
               animationMixer = new THREE.AnimationMixer(fbx);
               animationMixer.clipAction(fbx.animations[0]).play();
             }
             finishLoad(fbx);
-          }, undefined, (err) => fallbackProcedural('FBX load error'));
+          }, undefined, () => fallbackArticulated());
         } else {
-          const loader = new THREE.GLTFLoader();
-          loader.load(url, (gltf) => {
+          new THREE.GLTFLoader().load(url, (gltf) => {
             const model = gltf.scene || gltf.scenes[0];
-            normalizeAndCenterModel(model, 1.55);
+            normalizeAndCenterModel(model, 1.62);
             if (gltf.animations && gltf.animations.length > 0) {
               animationMixer = new THREE.AnimationMixer(model);
               animationMixer.clipAction(gltf.animations[0]).play();
             }
             finishLoad(model);
-          }, undefined, (err) => fallbackProcedural('GLTF/GLB load error'));
+          }, undefined, () => fallbackArticulated());
         }
       } catch (e) {
-        fallbackProcedural(e.message || 'Model parse failure');
+        fallbackArticulated();
       }
       return;
     }
 
-    if (cfg.photoAssetPath) {
-      buildPhotorealisticEntity(
-        cfg,
-        (showcase) => finishLoad(showcase),
-        (err) => fallbackProcedural(err)
-      );
+    // 3. Textured Planetary 3D Globes
+    if (cfg.modelType === 'earth' || cfg.modelType === 'saturn') {
+      buildPlanetaryGlobe(cfg, finishLoad, fallbackArticulated);
       return;
     }
 
-    finishLoad(buildProceduralEntity(cfg));
+    // 4. All Creatures, Birds, Marine, Reptiles, Humans, Vehicles, Robots -> True Articulated 3D
+    finishLoad(buildArticulated3DEntity(cfg));
   }
 
-  // Trigger Feed / Drink arc to mouth + additive head tilt
-  function triggerFeedOrDrink(kind, itemId, label, colorHex, photoPath) {
+  function triggerFeedOrDrink(kind, itemId, label, colorHex) {
     if (activeItemMesh) {
       scene.remove(activeItemMesh);
       activeItemMesh = null;
     }
-    const prop = buildInteractive3DProp(itemId, label, colorHex, photoPath);
-    const startPos = new THREE.Vector3(0.95, 0.25, 1.85);
+    const prop = buildInteractive3DProp(itemId, colorHex);
+    const startPos = new THREE.Vector3(0.95, 0.30, 1.95);
     prop.position.copy(startPos);
     scene.add(prop);
     activeItemMesh = prop;
@@ -1053,13 +1572,12 @@
     itemAnim = {
       kind: kind,
       elapsed: 0,
-      duration: 0.92,
+      duration: 0.90,
       startPos: startPos,
-      controlPos: new THREE.Vector3(0.25, 1.95, 1.15)
+      controlPos: new THREE.Vector3(0.28, 1.88, 1.25)
     };
   }
 
-  // Public API exposed to Android Kotlin WebView
   window.mtLoadEntity = function (jsonStr) {
     const cfg = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
     loadModelIntoScene(cfg);
@@ -1067,7 +1585,6 @@
 
   window.mtRebuildOnlineModel = function (jsonStr) {
     const cfg = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
-    // Preserve _entity.source explicitly
     cfg.source = _entity.source || cfg.source;
     loadModelIntoScene(cfg);
   };
@@ -1080,7 +1597,7 @@
       controls.target.set(0, 0.85, 0);
       controls.update();
     } else if (_viewMode !== 'vr' && prevMode === 'vr') {
-      camera.position.set(0, 1.45, 4.3);
+      camera.position.set(0, 1.45, 4.15);
       controls.target.set(0, 0.72, 0);
       controls.update();
     }
@@ -1096,6 +1613,26 @@
   window.mtSetQuality = function (pixelRatio) {
     _qualityPixelRatio = Math.max(0.75, Math.min(2.5, Number(pixelRatio) || 1.5));
     mtSyncViewport();
+  };
+
+  window.mtSetArSurfacePose = function (pitchRad, rollRad, groundY) {
+    arPose.pitch = THREE.MathUtils.clamp(Number(pitchRad) || 0, -0.35, 0.35);
+    arPose.roll = THREE.MathUtils.clamp(Number(rollRad) || 0, -0.35, 0.35);
+    arPose.groundY = THREE.MathUtils.clamp(Number(groundY) || 0, -0.22, 0.22);
+  };
+
+  window.mtTriggerEmotion = function (emotion) {
+    phys.emotion = emotion || 'curious';
+    phys.emotionTimer = 2.2;
+    if (phys.emotion === 'dizzy_sad') {
+      holoOuterMat.color.setHex(0xf59e0b);
+    } else if (phys.emotion === 'grateful') {
+      holoOuterMat.color.setHex(0x10b981);
+    } else if (phys.emotion === 'happy') {
+      holoOuterMat.color.setHex(0xfbbf24);
+    } else {
+      holoOuterMat.color.setHex(0x38bdf8);
+    }
   };
 
   function applyMaterialStyleToRoot() {
@@ -1143,27 +1680,26 @@
     _timelineState.speed = Number(speed) || 1.0;
   };
 
-  window.mtTriggerAction = function (action, itemId, label, colorHex, photoPath) {
+  window.mtTriggerAction = function (action, itemId, label, colorHex) {
     if (action === 'eat' || action === 'drink') {
-      triggerFeedOrDrink(action, itemId, label, colorHex, photoPath);
+      triggerFeedOrDrink(action, itemId, label, colorHex);
     } else if (action === 'shake') {
-      phys.shakeTimer = 0.7;
-      applyNewtonImpulse(1.8, 2.1, -0.6, 3.2, -3.5);
+      phys.shakeTimer = 0.85;
+      window.mtTriggerEmotion('dizzy_sad');
+      applyNewtonImpulse(1.9, 2.2, -0.6, 3.4, -3.6);
     } else if (action === 'tickle') {
-      phys.tickleTimer = 0.85;
-      applyNewtonImpulse(0.4, 1.6, 0.2, -1.8, 2.4);
+      phys.tickleTimer = 1.05;
+      window.mtTriggerEmotion('happy');
+      applyNewtonImpulse(0.4, 1.85, 0.25, -1.6, 2.6);
     } else if (action === 'listen') {
-      phys.headTiltAdd = 0.28;
+      phys.headTiltAdd = 0.34;
+      window.mtTriggerEmotion('curious');
       applyNewtonImpulse(0, 0.9, 0.3, -1.0, 0.6);
     }
   };
 
   window.mtApplySensorImpulse = function (ax, ay, az) {
     applyNewtonImpulse(ax * 0.45, ay * 0.35, az * 0.45, az * 0.6, -ax * 0.6);
-  };
-
-  window.mtApplyOpticalFlow = function (dx, dy) {
-    applyNewtonImpulse(dx * 0.5, dy * 0.4, 0, dy * 0.7, -dx * 0.7);
   };
 
   window.mtZoom = function (delta) {
@@ -1176,8 +1712,8 @@
   };
 
   window.mtResetView = function () {
-    camera.position.set(0, 1.45, _viewMode === 'vr' ? 6.2 : 4.3);
-    controls.target.set(0, 0.78, 0);
+    camera.position.set(0, 1.45, _viewMode === 'vr' ? 6.2 : 4.15);
+    controls.target.set(0, 0.72, 0);
     controls.update();
     phys.pos.set(0, 0, 0);
     phys.vel.set(0, 0, 0);
@@ -1245,7 +1781,6 @@
     return renderer.domElement.toDataURL('image/png');
   };
 
-  // ResizeObserver & orientationchange auto-sync
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => mtSyncViewport());
     ro.observe(stage);
@@ -1253,21 +1788,45 @@
   window.addEventListener('orientationchange', () => setTimeout(mtSyncViewport, 60));
   window.addEventListener('resize', () => mtSyncViewport());
 
-  // Touch drag impulse coupled with Newton physics
+  // Direct canvas drag impulse + Raycaster tap-to-tickle on creature!
+  const raycaster = new THREE.Raycaster();
+  const pointerDownPt = { x: 0, y: 0, moved: 0, active: false };
   let lastPointer = null;
   renderer.domElement.addEventListener('pointerdown', (e) => {
     lastPointer = { x: e.clientX, y: e.clientY };
+    pointerDownPt.x = e.clientX;
+    pointerDownPt.y = e.clientY;
+    pointerDownPt.moved = 0;
+    pointerDownPt.active = true;
   });
   renderer.domElement.addEventListener('pointermove', (e) => {
     if (!lastPointer) return;
-    const dx = (e.clientX - lastPointer.x) * 0.015;
-    const dy = (e.clientY - lastPointer.y) * 0.015;
+    const dxPx = e.clientX - lastPointer.x;
+    const dyPx = e.clientY - lastPointer.y;
+    pointerDownPt.moved += Math.hypot(dxPx, dyPx);
     lastPointer = { x: e.clientX, y: e.clientY };
-    applyNewtonImpulse(dx * 0.35, -dy * 0.2, 0, dy * 0.8, -dx * 0.8);
+    applyNewtonImpulse(dxPx * 0.005, -dyPx * 0.003, 0, dyPx * 0.012, -dxPx * 0.012);
   });
-  window.addEventListener('pointerup', () => { lastPointer = null; });
+  window.addEventListener('pointerup', (e) => {
+    if (pointerDownPt.active && pointerDownPt.moved < 14 && entityRoot) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(entityRoot, true);
+      if (hits && hits.length > 0) {
+        window.mtTriggerAction('tickle', 'tickle', 'Tickle', '#FBBF24');
+        if (window.MtBridge && window.MtBridge.onEntityTappedTickle) {
+          window.MtBridge.onEntityTappedTickle();
+        }
+      }
+    }
+    pointerDownPt.active = false;
+    lastPointer = null;
+  });
 
-  // Main render loop
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
@@ -1275,25 +1834,28 @@
     const t = clock.elapsedTime;
 
     controls.update();
+    if (animationMixer) animationMixer.update(dt);
 
-    if (animationMixer) {
-      animationMixer.update(dt);
-    }
-
-    // Holographic Ring rotation
     if (holoRingGroup.visible) {
       tickGroup.rotation.y += dt * 0.65;
       midRing.rotation.z -= dt * 0.4;
       const pulse = 1.0 + Math.sin(t * 3.0) * 0.03;
       outerRing.scale.set(pulse, pulse, 1);
     }
+    if (starGroup.visible) starGroup.rotation.y += dt * 0.03;
 
-    // Starfield slow drift
-    if (starGroup.visible) {
-      starGroup.rotation.y += dt * 0.03;
+    // ARCore / IMU ground-plane tilt alignment in AR & 4D modes
+    if (_viewMode === 'ar' || _viewMode === '4d') {
+      arSurfaceAnchor.position.y = THREE.MathUtils.lerp(arSurfaceAnchor.position.y, arPose.groundY, dt * 6);
+      arSurfaceAnchor.rotation.x = THREE.MathUtils.lerp(arSurfaceAnchor.rotation.x, arPose.pitch * 0.25, dt * 6);
+      arSurfaceAnchor.rotation.z = THREE.MathUtils.lerp(arSurfaceAnchor.rotation.z, -arPose.roll * 0.25, dt * 6);
+    } else {
+      arSurfaceAnchor.position.y = THREE.MathUtils.lerp(arSurfaceAnchor.position.y, 0, dt * 6);
+      arSurfaceAnchor.rotation.x = THREE.MathUtils.lerp(arSurfaceAnchor.rotation.x, 0, dt * 6);
+      arSurfaceAnchor.rotation.z = THREE.MathUtils.lerp(arSurfaceAnchor.rotation.z, 0, dt * 6);
     }
 
-    // Spring-mass Newton integration
+    // Spring-mass Newton physics integration
     const kPos = 22.0;
     const dampPos = 6.2;
     phys.vel.addScaledVector(phys.pos, -kPos * dt);
@@ -1308,34 +1870,69 @@
 
     physicsAnchor.position.copy(phys.pos);
     if (_viewMode === '4d' || _viewMode === '3d_plus') {
-      physicsAnchor.position.y += Math.sin(t * 2.2) * 0.055;
+      physicsAnchor.position.y += Math.sin(t * 2.2) * 0.045;
     }
     physicsAnchor.rotation.set(phys.ang.x, 0, phys.ang.z);
+
+    if (phys.emotionTimer > 0) {
+      phys.emotionTimer = Math.max(0, phys.emotionTimer - dt);
+      if (phys.emotionTimer === 0) {
+        phys.emotion = 'curious';
+        holoOuterMat.color.setHex(0x38bdf8);
+      }
+    }
 
     if (entityRoot) {
       if (phys.shakeTimer > 0) {
         phys.shakeTimer = Math.max(0, phys.shakeTimer - dt);
-        entityRoot.rotation.z = Math.sin(t * 34.0) * 0.18 * (phys.shakeTimer / 0.7);
+        entityRoot.rotation.z = Math.sin(t * 32.0) * 0.20 * (phys.shakeTimer / 0.85);
       } else if (phys.tickleTimer > 0) {
         phys.tickleTimer = Math.max(0, phys.tickleTimer - dt);
-        entityRoot.rotation.y += dt * 3.4;
+        entityRoot.rotation.y += dt * 3.8;
+        entityRoot.position.y = Math.abs(Math.sin(t * 14.0)) * 0.14;
       } else {
         entityRoot.rotation.z = THREE.MathUtils.lerp(entityRoot.rotation.z, 0, dt * 8);
+        entityRoot.position.y = THREE.MathUtils.lerp(entityRoot.position.y, 0, dt * 8);
         if (_viewMode === '4d' && !_timelineState.isPlaying) {
           entityRoot.rotation.y = (_timelineState.timeSec / 10.0) * Math.PI * 2.0;
         } else if (_viewMode === '4d' || _viewMode === '3d_plus') {
-          entityRoot.rotation.y += dt * 0.45 * (_viewMode === '4d' ? _timelineState.speed : 1.0);
+          entityRoot.rotation.y += dt * 0.42 * (_viewMode === '4d' ? _timelineState.speed : 1.0);
         }
       }
 
-      // Spin nodes (Earth, Saturn, wheels, crystal)
+      // Emotion posture animation
+      if (headNode) {
+        if (phys.emotion === 'dizzy_sad') {
+          headNode.rotation.z = Math.sin(t * 11.0) * 0.28;
+          headNode.rotation.x = 0.22;
+        } else if (phys.emotion === 'grateful') {
+          headNode.rotation.x = Math.sin(t * 7.5) * 0.20;
+          headNode.rotation.z = THREE.MathUtils.lerp(headNode.rotation.z, 0, dt * 6);
+        } else if (phys.emotion === 'happy') {
+          headNode.rotation.z = Math.sin(t * 9.0) * 0.16;
+        } else {
+          headNode.rotation.x = THREE.MathUtils.lerp(headNode.rotation.x, Math.sin(t * 1.4) * 0.04, dt * 4);
+          headNode.rotation.z = THREE.MathUtils.lerp(headNode.rotation.z, 0, dt * 4);
+        }
+      }
+
       spinNodes.forEach((n) => { n.rotation.y += dt * 0.85; });
+      const limbAmp = (phys.tickleTimer > 0 || phys.emotion === 'happy') ? 0.28 : 0.09;
+      const limbFreq = (phys.tickleTimer > 0 || phys.emotion === 'happy') ? 9.0 : 2.6;
       wingOrLimbNodes.forEach((n, idx) => {
-        n.rotation.x = Math.sin(t * 2.5 + idx) * 0.08;
+        n.rotation.x = Math.sin(t * limbFreq + idx) * limbAmp;
+      });
+      if (tailNode) {
+        const wagFreq = phys.emotion === 'grateful' || phys.emotion === 'happy' ? 12.0 : 3.2;
+        tailNode.rotation.y = Math.sin(t * wagFreq) * 0.32;
+      }
+      eyeNodes.forEach((eg) => {
+        const blink = (Math.sin(t * 0.9) > 0.97) ? 0.22 : 1.0;
+        eg.scale.y = blink;
       });
     }
 
-    // Feed / Drink Bezier trajectory toward resolveMouthAnchor() + additive head tilt (+=)
+    // 3D Prop (e.g., sculpted 3D Lettuce / Juice / Milk) Bezier flight directly to beak/mouth & vanish cleanly
     if (itemAnim && activeItemMesh) {
       itemAnim.elapsed += dt;
       const u = Math.min(1.0, itemAnim.elapsed / itemAnim.duration);
@@ -1346,26 +1943,22 @@
         .addScaledVector(itemAnim.controlPos, 2 * inv * u)
         .addScaledVector(targetMouth, u * u);
       activeItemMesh.position.copy(pos);
-      activeItemMesh.rotation.y += dt * 5.0;
+      activeItemMesh.rotation.y += dt * 5.2;
 
-      // Shrink cleanly as it enters mouth
-      const scaleFade = u > 0.78 ? Math.max(0.01, (1.0 - u) / 0.22) : 1.0;
+      const scaleFade = u > 0.72 ? Math.max(0.01, (1.0 - u) / 0.28) : 1.0;
       activeItemMesh.scale.setScalar(scaleFade);
 
-      // Additive head & jaw tilt (+=) compatible with GLB AnimationMixer
       const biteWave = Math.sin(u * Math.PI);
-      if (headNode) {
-        headNode.rotation.x += biteWave * 0.24;
-      }
-      if (jawNode) {
-        jawNode.rotation.x += Math.sin(u * Math.PI * 3.0) * 0.22;
-      }
+      if (headNode) headNode.rotation.x += biteWave * 0.22;
+      if (jawNode) jawNode.rotation.x = Math.sin(u * Math.PI * 4.0) * 0.34;
 
       if (u >= 1.0) {
         scene.remove(activeItemMesh);
         activeItemMesh = null;
         itemAnim = null;
-        applyNewtonImpulse(0, 1.15, -0.45, 1.4, 0.3);
+        if (jawNode) jawNode.rotation.x = 0;
+        window.mtTriggerEmotion('grateful');
+        applyNewtonImpulse(0, 1.2, -0.35, 1.1, 0.2);
       }
     } else if (headNode && Math.abs(phys.headTiltAdd) > 0.002) {
       headNode.rotation.z += phys.headTiltAdd;

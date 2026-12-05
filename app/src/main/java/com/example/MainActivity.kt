@@ -1,6 +1,8 @@
 package com.example
 
+import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -29,7 +31,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ar.ArCorePlaneTracker
 import com.example.core.AppLogger
 import com.example.localization.AppStrings
 import com.example.model.MainTab
@@ -59,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MtVistViewModel by viewModels()
     private lateinit var sensorBridge: NewtonSensorBridge
     private lateinit var vrHeadTracker: VrHeadTracker
+    private lateinit var arCorePlaneTracker: ArCorePlaneTracker
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,10 +78,14 @@ class MainActivity : ComponentActivity() {
         vrHeadTracker = VrHeadTracker(this) { yaw, pitch, roll ->
             viewModel.onVrHeadPoseChanged(yaw, pitch, roll)
         }
+        arCorePlaneTracker = ArCorePlaneTracker(this) { _, _, _ ->
+            viewModel.onArSurfaceStateChanged(arCorePlaneTracker.state.value)
+        }
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
+            val arSurfaceState by viewModel.arSurfaceState.collectAsStateWithLifecycle()
             val showSplash by viewModel.showSplash.collectAsStateWithLifecycle()
             val splashProgress by viewModel.splashProgress.collectAsStateWithLifecycle()
             val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
@@ -86,6 +95,7 @@ class MainActivity : ComponentActivity() {
             val selectedItem by viewModel.selectedItem.collectAsStateWithLifecycle()
             val selectedItemGroup by viewModel.selectedItemGroup.collectAsStateWithLifecycle()
             val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
+            val emotionState by viewModel.emotionState.collectAsStateWithLifecycle()
             val overlayConfig by viewModel.overlayConfig.collectAsStateWithLifecycle()
             val materialStyle by viewModel.materialStyle.collectAsStateWithLifecycle()
             val vrConfig by viewModel.vrConfig.collectAsStateWithLifecycle()
@@ -144,6 +154,28 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             )
+            val audioRecPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission(),
+                onResult = { granted ->
+                    viewModel.toggleRecording(withAudio = granted)
+                }
+            )
+
+            fun triggerSafeVideoRecording() {
+                if (isRecording) {
+                    viewModel.stopVideoRecording()
+                } else {
+                    val hasMic = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasMic) {
+                        viewModel.toggleRecording(withAudio = true)
+                    } else {
+                        audioRecPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            }
 
             val strings = AppStrings.get(settings.language)
             val layoutDir = if (settings.language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -205,6 +237,8 @@ class MainActivity : ComponentActivity() {
                                     MainTab.RECORD -> ViewportScreen(
                                         selectedEntity = selectedEntity,
                                         viewMode = viewMode,
+                                        emotionState = emotionState,
+                                        arSurfaceState = arSurfaceState,
                                         language = settings.language,
                                         cameraZoom = cameraZoom,
                                         cameraControls = cameraControls,
@@ -217,6 +251,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenModes = { viewModel.setModesSheetVisible(true) },
                                         onOpenSettings = { viewModel.navigateToTab(MainTab.SETTINGS) },
                                         onToggleFocusMode = { viewModel.toggleFocusMode() },
+                                        onEntityTappedTickle = { viewModel.onEntityTappedTickle() },
                                         onAttachRefs = { wv, pv -> viewModel.attachViewportRefs(wv, pv) },
                                         onWebReady = { viewModel.pushCurrentStateToWebView() },
                                         onSyncViewport = { w, h -> viewModel.syncViewport(w, h) }
@@ -389,7 +424,7 @@ class MainActivity : ComponentActivity() {
                                 recordingSeconds = recordingSeconds,
                                 strings = strings,
                                 onCapturePhoto = { viewModel.capturePhoto() },
-                                onToggleRecord = { viewModel.toggleRecording() },
+                                onToggleRecord = { triggerSafeVideoRecording() },
                                 onSaveProject = { viewModel.saveCurrentSceneAsProject("") },
                                 onDismiss = { viewModel.setCaptureSheetVisible(false) }
                             )
@@ -449,6 +484,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         sensorBridge.start()
         vrHeadTracker.start()
+        arCorePlaneTracker.start()
+        viewModel.onArSurfaceStateChanged(arCorePlaneTracker.state.value)
         viewModel.syncViewport()
     }
 
@@ -456,5 +493,6 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         sensorBridge.stop()
         vrHeadTracker.stop()
+        arCorePlaneTracker.stop()
     }
 }
